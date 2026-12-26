@@ -391,5 +391,6 @@ class Frontend:
         shapes = [getattr(x, "shape", ()) for x in (input, other)]
         if any(len(s) != 2 for s in shapes) or shapes[0][1] != shapes[1][0]:
             self.fail(f"tl.dot needs tiles of shape (M, K) and (K, N), not {shapes[0]} and {shapes[1]}.")
+        self.fail_if(shapes[1][0] < 16, "Triton needs K >= 16 in tl.dot, so we do too.")
         self.fail_if(input.dtype != "f32" or other.dtype != "f32", "tl.dot only supports float32.")
         return self.emit("dot", [input, other], "f32", (shapes[0][0], shapes[1][1]))

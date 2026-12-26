@@ -25,7 +25,7 @@ uv run python -m tiny_triton check examples/softmax.py --drop-barrier 1
 RACE  read after write in shared memory, byte 2048
       thread 0  writes   softmax.py:15   m = tl.max(x, axis=1)
       thread 1  reads    softmax.py:16   x = x - m[:, None]
-      no barrier between them. The output is still right, so an output test would miss this.
+      no barrier between them. The output is still right here, so an output test can miss this.
 ```
 
 That last sentence is the reason for the check. A missing barrier often still gives the right numbers. I ran into this in [an earlier post](https://devmanpreet5-portfolio.vercel.app/blog2/).

@@ -125,7 +125,7 @@ def random_kernels_in_both(seeds, seconds):
     save()
 
 
-def median_time(launch, repeats=30):
+def median_time(launch, repeats=100):
     import torch
 
     launch()
@@ -160,7 +160,7 @@ def timings():
                 torch.cuda.synchronize()
                 entry["first_call_ms"] = (time.perf_counter() - start) * 1000
                 middle, low, high = median_time(lambda k=case["kernel"], g=case["grid"], a=args: k[g](**a))
-                entry.update(median_ms=middle * 1000, min_ms=low * 1000, max_ms=high * 1000, repeats=30)
+                entry.update(median_ms=middle * 1000, min_ms=low * 1000, max_ms=high * 1000, repeats=100)
             except Exception:
                 entry["error"] = traceback.format_exc()[-2000:]
             save()

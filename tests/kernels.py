@@ -30,7 +30,7 @@ class Writer:
         found = [name for name, (dtype, shape) in self.tiles.items() if test(dtype, shape)]
         return self.random.choice(found) if found else None
 
-    def load(self, shape=None):
+    def load(self, shape=None, array=None):
         r = self.random
         shape = shape or r.choice([(r.choice(SIZES),), (r.choice(SIZES[:5]), r.choice(SIZES[:4]))])
         if len(shape) == 2 and shape[0] * shape[1] > LIMIT:
@@ -40,7 +40,8 @@ class Writer:
         else:
             index = f"pid * 7 + tl.arange(0, {shape[0]})[:, None] * {shape[1]} + tl.arange(0, {shape[1]})[None, :]"
         index = self.new(index, "i32", shape)
-        array, dtype = r.choice([("x_ptr", "f32"), ("x_ptr", "f32"), ("i_ptr", "i32")])
+        array = array or r.choice(["x_ptr", "x_ptr", "i_ptr"])
+        dtype = "f32" if array == "x_ptr" else "i32"
         other = r.choice(["0", "1", "scale"]) if dtype == "f32" else "3"
         return self.new(f"tl.load({array} + {index}, mask={index} < n, other={other})", dtype, shape)
 
@@ -80,9 +81,9 @@ class Writer:
             axis = r.choice([None, *range(len(shape))])
             left = () if axis is None else shape[:axis] + shape[axis + 1 :]
             return self.new(f"tl.{r.choice(['sum', 'max'])}({a}, axis={axis})", dtype, left)
-        a = self.pick(lambda d, s: d == "f32" and len(s) == 2)
+        a = self.pick(lambda d, s: d == "f32" and len(s) == 2 and s[1] >= 16)
         if a is None:
-            return self.load()
+            a = self.load((r.choice(SIZES[:4]), 32), "x_ptr")
         k = self.tiles[a][1][1]
         rows = self.tiles[a][1][0]
         b = self.pick(lambda d, s: d == "f32" and len(s) == 2 and s[0] == k and rows * s[1] * k <= 8192)

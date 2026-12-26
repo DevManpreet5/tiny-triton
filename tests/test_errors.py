@@ -48,6 +48,7 @@ CASES = {
     "y = tl.sum(x, axis=1)": "there is no axis 1",
     "y = tl.sum(x > 0)": "needs a tile of floats or ints",
     "y = tl.dot(x, x)": "tl.dot needs tiles of shape",
+    "y = tl.dot(x[:, None], x[None, :])": "K >= 16",
     "y = tl.where(x, 1.0, 0.0)": "must be a comparison",
     "y = (x > 0) + 1": "does not work on i1",
     "return x": "can't return a value",

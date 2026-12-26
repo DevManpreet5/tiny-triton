@@ -21,7 +21,7 @@ def test_vector_add(n):
     assert not report.failed, report
 
 
-@pytest.mark.parametrize("sizes", [*SOFTMAX, (100, 1001, 8, 1024)], ids=str)
+@pytest.mark.parametrize("sizes", [*SOFTMAX, (100, 1001, 4, 1024)], ids=str)
 @pytest.mark.parametrize("num_warps", [1, 4, 32])
 def test_softmax(sizes, num_warps):
     report = triton.check(**example("softmax").case(*sizes), num_warps=num_warps, gpu=True)

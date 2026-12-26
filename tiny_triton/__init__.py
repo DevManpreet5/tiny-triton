@@ -197,7 +197,7 @@ def check(kernel, grid, args, num_warps=4, expected=None, drop=None, gpu=False):
         why = "no barrier between them."
         if race.programs:
             why = "programs {} and {}. Nothing keeps two programs in order.".format(*race.programs)
-        ending = " The output is still right, so an output test would miss this." if right else ""
+        ending = " The output is still right here, so an output test can miss this." if right else ""
         places = report.place(race.first), report.place(race.second)
         report.add("races", "RACE", f"{race.kind} in {where}", *places, why + ending)
     if not report.failed:  # once more in a shuffled order: does the result depend on it?

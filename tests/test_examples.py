@@ -8,7 +8,7 @@ import tiny_triton as triton
 from tiny_triton.interp import Memory
 
 SOFTMAX = [(1, 1, 1, 128), (3, 37, 2, 64), (4, 128, 4, 128), (5, 200, 4, 256), (9, 30, 8, 32), (3, 1000, 1, 1024)]
-MATMUL = [(1, 1, 1, 16, 16, 16), (37, 41, 23, 16, 32, 8), (32, 32, 32, 32, 32, 32), (33, 70, 65, 32, 64, 32)]
+MATMUL = [(1, 1, 1, 16, 16, 16), (37, 41, 23, 16, 32, 16), (32, 32, 32, 32, 32, 32), (33, 70, 65, 32, 64, 32)]
 
 
 @pytest.mark.parametrize("sizes", SOFTMAX, ids=str)
@@ -26,7 +26,7 @@ def test_matmul(sizes):
 
 @pytest.mark.parametrize("num_warps", [1, 2, 8, 32])
 def test_matmul_with_other_warps(num_warps):
-    report = triton.check(**example("matmul").case(20, 20, 20, 16, 16, 8), num_warps=num_warps)
+    report = triton.check(**example("matmul").case(20, 20, 20, 16, 16, 16), num_warps=num_warps)
     assert not report.failed, report
 
 
