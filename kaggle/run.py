@@ -1,0 +1,199 @@
+"""Runs on Kaggle. build.py puts the packed project into ARCHIVE and pushes this file as one script.
+
+Writes results.json: versions, every test and every timing. Nothing in the README may come from anywhere else.
+"""
+
+import base64
+import importlib.util
+import io
+import json
+import os
+import platform
+import statistics
+import subprocess
+import sys
+import time
+import traceback
+import zipfile
+
+ARCHIVE = ""
+HOME = "/tmp/tiny-triton"
+OUT = "/kaggle/working/results.json"
+results = {"versions": {}, "tests": [], "same_file": [], "random_against_triton": [], "times": [], "errors": []}
+
+
+def save():
+    with open(OUT, "w") as file:
+        json.dump(results, file, indent=1)
+
+
+def version(name):
+    try:
+        return __import__(name).__version__
+    except Exception as error:  # the reason is what we want to see
+        return f"missing: {error!r}"
+
+
+def load(path, real_triton=False):
+    """Import a kernel file, for real Triton with only the import changed."""
+    text = open(path).read()
+    if real_triton:
+        text = text.replace("import tiny_triton as triton", "import triton")
+        text = text.replace("import tiny_triton.language as tl", "import triton.language as tl")
+        path = path.replace(".py", "_real.py")
+        open(path, "w").write(text)
+    spec = importlib.util.spec_from_file_location(os.path.basename(path)[:-3], path)
+    module = importlib.util.module_from_spec(spec)
+    sys.modules[spec.name] = module
+    spec.loader.exec_module(module)
+    return module
+
+
+def on_gpu(args):
+    import numpy as np
+    import torch
+
+    return {k: torch.from_numpy(v.copy()).cuda() if isinstance(v, np.ndarray) else v for k, v in args.items()}
+
+
+class Recorder:
+    """A pytest plugin that keeps the result of every test."""
+
+    def pytest_runtest_logreport(self, report):
+        if report.when == "call" or report.outcome != "passed":
+            entry = dict(name=report.nodeid, outcome=report.outcome, seconds=round(report.duration, 4))
+            entry.update(dict(report.user_properties))
+            if report.failed:
+                entry["message"] = report.longreprtext[-3000:]
+            elif report.skipped:
+                entry["message"] = str(report.longrepr)[-300:]
+            results["tests"].append(entry)
+
+
+def same_file_in_both():
+    import torch
+
+    for name, sizes in (
+        ("vector_add", [(1000, 256), (1_000_003, 1024)]),
+        ("softmax", [(9, 60, 4, 64), (100, 1001, 8, 1024), (64, 1024, 1, 1024)]),
+        ("matmul", [(40, 37, 50, 32, 32, 16), (300, 211, 129, 32, 32, 32)]),
+    ):
+        for size in sizes:
+            for who in ("tiny", "triton"):
+                entry = dict(kernel=name, sizes=size, who=who)
+                results["same_file"].append(entry)
+                try:
+                    case = load(f"{HOME}/examples/{name}.py", who == "triton").case(*size)
+                    args = on_gpu(case["args"])
+                    case["kernel"][case["grid"]](**args)
+                    for output, wanted in case["expected"].items():
+                        got = args[output].cpu().double()
+                        wanted = torch.from_numpy(wanted).double()
+                        entry["largest_error"] = float((got - wanted).abs().max())
+                        limit = 1e-5 * wanted.abs() + 1e-6 * wanted.abs().max()
+                        entry["right"] = bool(((got - wanted).abs() <= limit).all())
+                except Exception:
+                    entry["error"] = traceback.format_exc()[-2000:]
+    save()
+
+
+def random_kernels_in_both(seeds, seconds):
+    """The same random kernels in real Triton. It says whether our idea of Triton's language is right."""
+    import torch
+    from kernels import write_kernel
+    from test_fuzz import arguments
+
+    start = time.time()
+    for seed in seeds:
+        if time.time() - start > seconds:
+            break
+        path, out = f"{HOME}/fuzz_{seed}.py", {}
+        open(path, "w").write(write_kernel(seed))
+        entry = dict(seed=seed)
+        for who in ("tiny", "triton"):
+            args = on_gpu(arguments())
+            try:
+                load(path, who == "triton").fuzz[(2,)](**args, num_warps=[1, 2, 4][seed % 3])
+                out[who] = args
+            except Exception:
+                entry[f"{who}_error"] = traceback.format_exc()[-1500:]
+        if len(out) == 2:
+            a, b = (torch.cat([o["out_ptr"], o["iout_ptr"].float()]).double() for o in (out["tiny"], out["triton"]))
+            entry["same_bits"] = bool((a == b).all())
+            entry["largest_difference"] = float((a - b).abs().max())
+        results["random_against_triton"].append(entry)
+    save()
+
+
+def median_time(launch, repeats=30):
+    import torch
+
+    launch()
+    torch.cuda.synchronize()
+    seconds = []
+    for _ in range(repeats):
+        start = time.perf_counter()
+        launch()
+        torch.cuda.synchronize()
+        seconds.append(time.perf_counter() - start)
+    return statistics.median(seconds), min(seconds), max(seconds)
+
+
+def timings():
+    import torch
+
+    for name, sizes in (
+        ("vector_add", (16_777_216, 1024)),
+        ("softmax", (4096, 1024, 1, 1024)),
+        ("softmax", (4096, 1024, 4, 1024)),
+        ("matmul", (1024, 1024, 1024, 32, 32, 32)),
+        ("matmul", (1024, 1024, 1024, 64, 64, 16)),
+    ):
+        for who in ("tiny", "triton"):
+            entry = dict(kernel=name, sizes=sizes, who=who)
+            results["times"].append(entry)
+            try:
+                case = load(f"{HOME}/examples/{name}.py", who == "triton").case(*sizes)
+                args = on_gpu(case["args"])
+                start = time.perf_counter()
+                case["kernel"][case["grid"]](**args)
+                torch.cuda.synchronize()
+                entry["first_call_ms"] = (time.perf_counter() - start) * 1000
+                middle, low, high = median_time(lambda k=case["kernel"], g=case["grid"], a=args: k[g](**a))
+                entry.update(median_ms=middle * 1000, min_ms=low * 1000, max_ms=high * 1000, repeats=30)
+            except Exception:
+                entry["error"] = traceback.format_exc()[-2000:]
+            save()
+
+
+def main():
+    zipfile.ZipFile(io.BytesIO(base64.b64decode(ARCHIVE))).extractall(HOME)
+    os.chdir(HOME)
+    sys.path[:0] = [HOME, f"{HOME}/tests"]
+    query = ["nvidia-smi", "--query-gpu=name,driver_version", "--format=csv,noheader"]
+    gpu = subprocess.run(query, capture_output=True, text=True).stdout.strip().split("\n")
+    results["versions"] = dict(
+        gpu=gpu, python=platform.python_version(), **{n: version(n) for n in ("numpy", "torch", "triton", "pytest")}
+    )
+    print(json.dumps(results["versions"], indent=1), flush=True)
+    save()
+    import torch
+
+    assert torch.cuda.is_available(), "torch does not see a GPU, so there is nothing to test here"
+    results["versions"]["cuda_of_torch"] = torch.version.cuda
+    steps = [lambda: __import__("pytest").main(["-q", "--maxfail=40", "tests"], plugins=[Recorder()])]
+    if not results["versions"]["triton"].startswith("missing"):
+        steps += [same_file_in_both, lambda: random_kernels_in_both(range(60), 240), timings]
+    else:
+        print("Triton can't be imported, so the comparison is skipped.")
+    for step in steps:
+        try:
+            step()
+        except Exception:
+            results["errors"].append(traceback.format_exc()[-3000:])
+        save()
+    print("finished", flush=True)
+
+
+if __name__ == "__main__":
+    main()

@@ -1,0 +1,44 @@
+"""Packs the project into one script for Kaggle: kaggle/out/script.py and kernel-metadata.json."""
+
+import base64
+import io
+import json
+import pathlib
+import zipfile
+
+ROOT = pathlib.Path(__file__).resolve().parent.parent
+OUT = ROOT / "kaggle" / "out"
+METADATA = {
+    "id": "manpreetsingh05/tiny-triton-gpu-tests",
+    "title": "tiny-triton-gpu-tests",
+    "code_file": "script.py",
+    "language": "python",
+    "kernel_type": "script",
+    "is_private": "true",
+    "enable_gpu": "true",
+    "enable_internet": "false",
+    "machine_shape": "NvidiaTeslaT4",
+    "dataset_sources": [],
+    "competition_sources": [],
+    "kernel_sources": [],
+}
+
+
+def main():
+    packed = io.BytesIO()
+    with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
+        for folder in ("tiny_triton", "examples", "tests", "scripts"):
+            for path in sorted((ROOT / folder).glob("*.py")):
+                archive.write(path, path.relative_to(ROOT))
+        archive.write(ROOT / "pyproject.toml", "pyproject.toml")
+    script = (ROOT / "kaggle" / "run.py").read_text()
+    text = base64.b64encode(packed.getvalue()).decode()
+    assert script.count('ARCHIVE = ""') == 1
+    OUT.mkdir(exist_ok=True)
+    (OUT / "script.py").write_text(script.replace('ARCHIVE = ""', f'ARCHIVE = "{text}"'))
+    (OUT / "kernel-metadata.json").write_text(json.dumps(METADATA, indent=2))
+    print(f"wrote {OUT / 'script.py'}, {len(text) // 1024} KB packed")
+
+
+if __name__ == "__main__":
+    main()
