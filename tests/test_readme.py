@@ -24,6 +24,8 @@ def test_every_quoted_output_is_real():
         assert block in output(*command.split()), command
 
 
-def test_the_table_comes_from_the_results():
-    table = output("scripts/table.py").split("\n\n")[0]
-    assert table.count("\n") > 5 and table in (ROOT / "README.md").read_text()
+def test_the_tables_come_from_the_results():
+    tables = output("scripts/table.py").strip().split("\n\n")
+    assert len(tables) == 2
+    for table in tables:
+        assert table in (ROOT / "README.md").read_text()

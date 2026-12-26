@@ -76,12 +76,14 @@ Each check misses bugs that the others find. The tests break kernels on purpose 
 
 I dropped each of the 14 barriers in softmax, matmul and attention, one at a time, and ran every version 50 times on a Tesla T4.
 
-| Barrier that was dropped | Output on the T4 |
+| Barrier that was dropped | Wrong output on the T4 |
 |---|---|
-| Before a dot reads its tiles (1 in matmul, 2 in attention) | wrong in 50 of 50 runs |
-| All 11 others | right in 50 of 50 runs |
+| matmul, barrier 0 | 50 of 50 runs |
+| attention, barrier 0 | 48 of 50 runs |
+| attention, barrier 6 | 50 of 50 runs |
+| the other 11 | 0 of 50 runs |
 
-The race check reports all 14, without a GPU.
+The three that went wrong are the ones before a dot reads its tiles. One of them still passed twice in 50 runs, so an output test would sometimes let it through. The race check reports all 14 every time, without a GPU.
 
 ## The ping-pong bug, in small
 
@@ -118,13 +120,13 @@ tiny-triton is slower in every row:
 | Kernel | Size | Tile | tiny-triton | Triton | Slower by |
 |---|---|---|---|---|---|
 | vector add | 16,777,216 | 1024 | 0.93 ms | 0.86 ms | 1.1x |
-| softmax | 4096 x 1024 | 1 x 1024 | 0.34 ms | 0.16 ms | 2.1x |
+| softmax | 4096 x 1024 | 1 x 1024 | 0.32 ms | 0.16 ms | 2.0x |
 | softmax | 4096 x 1024 | 4 x 1024 | 0.23 ms | 0.17 ms | 1.4x |
-| matmul | 1024 x 1024 x 1024 | 32 x 32 x 32 | 1.40 ms | 1.12 ms | 1.2x |
-| matmul | 1024 x 1024 x 1024 | 64 x 64 x 16 | 1.16 ms | 0.65 ms | 1.8x |
-| attention | 4096 queries, 128 keys, 64 wide | 8 x 128 x 32 | 0.46 ms | 0.23 ms | 2.0x |
+| matmul | 1024 x 1024 x 1024 | 32 x 32 x 32 | 1.38 ms | 1.11 ms | 1.2x |
+| matmul | 1024 x 1024 x 1024 | 64 x 64 x 16 | 1.15 ms | 0.64 ms | 1.8x |
+| attention | 4096 queries, 128 keys, 64 wide | 8 x 128 x 32 | 0.47 ms | 0.23 ms | 2.0x |
 
-Median of 100 launches, 4 warps, float32. The GPU was warmed up first and both took turns. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130, Python 3.13. Times on Kaggle move from session to session. All numbers are in [kaggle/results/results.json](kaggle/results/results.json), and `scripts/table.py` prints this table from it.
+Median of 100 launches, 4 warps, float32. The GPU was warmed up first and both took turns. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130, Python 3.13. Times on Kaggle move from session to session. All numbers are in [kaggle/results/results.json](kaggle/results/results.json), and `scripts/table.py` prints both tables from it.
 
 Floats are compared with a relative limit of 1e-5. PTX has no exp instruction, so exp(x) is 2^(x * log2(e)), and that can be off by up to 8.3e-6 at the far end of its range. Sums that cancel out get a little on top.
 
