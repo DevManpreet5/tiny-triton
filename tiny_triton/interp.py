@@ -8,6 +8,7 @@ import itertools
 import math
 import random
 from collections import Counter
+from types import SimpleNamespace
 
 import numpy as np
 
@@ -18,6 +19,10 @@ GUARD = 8192  # cells of 4 bytes on both sides of every array, so 32 KB
 GUARD_VALUE = 0xDEADBEEF
 MARKER = {"f32": -1.2345678e30, "i32": -1234567890}  # fills outputs before a run, to find cells never written
 NUMPY = {"f32": np.float32, "i32": np.int32}
+
+
+def kind_of(array):
+    return "f32" if array.dtype == np.float32 else "i32"
 
 
 class Memory:
@@ -33,9 +38,8 @@ class Memory:
         self.inside = np.zeros(position, bool)
         self.outside = Counter()  # (line, "reads" or "writes", array) -> how many cells
         for name, array in arrays.items():
-            dtype = "f32" if array.dtype == np.float32 else "i32"
-            cells = slice(self.start[name], self.start[name] + array.size)
-            self.views[dtype][cells] = MARKER[dtype] if name in outputs else array.reshape(-1)
+            cells, kind = slice(self.start[name], self.start[name] + array.size), kind_of(array)
+            self.views[kind][cells] = MARKER[kind] if name in outputs else array.reshape(-1)
             self.inside[cells] = True
 
     def addresses(self):
@@ -44,8 +48,7 @@ class Memory:
 
     def array(self, name):
         like, start = self.arrays[name], self.start[name]
-        view = self.views["f32" if like.dtype == np.float32 else "i32"]
-        return view[start : start + like.size].reshape(like.shape).copy()
+        return self.views[kind_of(like)][start : start + like.size].reshape(like.shape).copy()
 
     def damaged_guards(self):
         """(array, position of the first changed cell, counted from the start of the array, number of cells)"""
@@ -69,14 +72,6 @@ class Memory:
         return exists
 
 
-def quiet(function):
-    def run(*args):
-        with np.errstate(all="ignore"):
-            return function(*args)
-
-    return run
-
-
 # How numpy does each op that works element by element. `max` and `min` ignore NaN, like tl.maximum and PTX.
 ELEMENTWISE = {
     "add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide, "max": np.fmax, "min": np.fmin,
@@ -86,7 +81,26 @@ ELEMENTWISE = {
 }  # fmt: skip
 
 
-@quiet
+def numpy_reduce(shape, dtype, attrs, x):
+    if attrs["how"] == "max":
+        return np.fmax.reduce(x, axis=attrs["axis"])
+    wide = np.float64 if dtype == np.float32 else np.int64  # round only once, to be as exact as possible
+    return np.sum(x, axis=attrs["axis"], dtype=wide).astype(dtype)
+
+
+# The other ops: (shape of the result, its type, attrs of the op, arguments) -> result.
+WHOLE_TILE = {
+    "arange": lambda shape, dtype, attrs: np.arange(shape[0], dtype=dtype) + dtype(attrs["start"]),
+    "full": lambda shape, dtype, attrs, x: np.full(shape, x, dtype),
+    "cast": lambda shape, dtype, attrs, x: np.asarray(x, dtype),
+    "expand": lambda shape, dtype, attrs, x: np.reshape(x, shape),
+    "broadcast": lambda shape, dtype, attrs, x: np.broadcast_to(x, shape),
+    "dot": lambda shape, dtype, attrs, a, b: (a.astype(np.float64) @ b.astype(np.float64)).astype(dtype),
+    "reduce": numpy_reduce,
+}
+
+
+@np.errstate(all="ignore")
 def run_block(function, memory, scalars, grid):
     """Block IR in numpy, one program after the other. This is the reference."""
     start = memory.addresses()
@@ -126,32 +140,15 @@ def _run_block(body, env, memory, program):
             result[exists] = view[cells[exists]]
             env[op.out] = result
             continue
-        shape, dtype = op.out.shape, NUMPY.get(op.out.dtype)
         if kind == "program_id":
             result = np.int32(program[attrs["axis"]])
-        elif kind == "arange":
-            result = np.arange(attrs["start"], attrs["start"] + shape[0], dtype=np.int32)
-        elif kind == "full":
-            result = np.full(shape, args[0], dtype)
-        elif kind == "cast":
-            result = np.asarray(args[0], dtype)
-        elif kind == "expand":
-            result = np.reshape(args[0], shape)
-        elif kind == "broadcast":
-            result = np.broadcast_to(args[0], shape)
-        elif kind == "reduce" and attrs["how"] == "max":
-            result = np.fmax.reduce(args[0], axis=attrs["axis"])
-        elif kind == "reduce":  # add in double precision and round once, so the reference is as exact as it can be
-            wide = np.float64 if op.out.dtype == "f32" else np.int64
-            result = np.sum(args[0], axis=attrs["axis"], dtype=wide).astype(dtype)
-        elif kind == "dot":
-            result = (args[0].astype(np.float64) @ args[1].astype(np.float64)).astype(dtype)
+        elif kind in WHOLE_TILE:
+            result = WHOLE_TILE[kind](op.out.shape, NUMPY.get(op.out.dtype), attrs, *args)
         elif op.out.dtype[0] == "*":
             result = np.asarray(args[0], np.int64) + np.asarray(args[1], np.int64) * 4
         else:
             typed = NUMPY.get(op.dtype, bool)
-            args = [a if isinstance(x, Value) else typed(a) for x, a in zip(op.args, args)]
-            result = ELEMENTWISE[kind](*args)
+            result = ELEMENTWISE[kind](*[a if isinstance(x, Value) else typed(a) for x, a in zip(op.args, args)])
         env[op.out] = result
 
 
@@ -207,7 +204,7 @@ ROUNDED = {"add", "sub", "mul", "div", "neg", "exp", "log", "sqrt", "fma", "cast
 
 
 def to_python(function):
-    """The source of a generator that runs one thread. It yields a barrier's id when it gets there. With `step` on,
+    """The source of a generator that runs one thread. It yields the barrier's name when it gets there. With `step` on,
     it also yields None after every memory access, so that all threads can move at the same speed."""
     names, lines = {}, []
 
@@ -227,19 +224,14 @@ def to_python(function):
                 yields = [name(y) for y in op.attrs["yields"]]
                 lines.append(f"{tab}    {', '.join(phis) or '_'} = {', '.join(yields) or '0'}")
             elif op.kind == "barrier":
-                lines.append(f"{tab}yield {op.attrs['id']}")
+                lines.append(f"{tab}yield 'barrier {op.attrs['id']}'")
             elif op.kind in ("ld", "st"):
-                space, address = op.attrs["space"], f"{args[0]} + {op.attrs['offset']}"
+                where = f"{op.attrs['space']}(tid, {args[0]} + {op.attrs['offset']}, {op.line}"
                 if op.kind == "ld":
-                    call = f"{out} = run.load_{space}(tid, {address}, {op.line}, {op.out.dtype!r})"
-                    off = f"{out} = {args[2]}"
+                    on, call, off = args[1], f"{out} = run.load_{where}, {op.out.dtype!r})", f"{out} = {args[2]}"
                 else:
-                    call, off = f"run.store_{space}(tid, {address}, {op.line}, {args[1]}, {op.attrs['type']!r})", "pass"
-                if op.args[-1 if op.kind == "st" else 1] is None:
-                    lines.append(tab + call)
-                else:
-                    on = args[2] if op.kind == "st" else args[1]
-                    lines.extend([f"{tab}if {on}: {call}", f"{tab}else: {off}"])
+                    on, call, off = args[2], f"run.store_{where}, {args[1]}, {op.attrs['type']!r})", "pass"
+                lines.extend([tab + call] if on == "None" else [f"{tab}if {on}: {call}", f"{tab}else: {off}"])
                 lines.append(f"{tab}if step: yield None")
             else:
                 text = PYTHON[op.kind].format(*args, **op.attrs)
@@ -256,14 +248,6 @@ def to_python(function):
     return "\n".join([f"def thread(run, step, program, tid{params}):", *lines, "    if False: yield"])
 
 
-class Race:
-    """Two accesses to the same address by different threads, at least one a write, with no barrier between them."""
-
-    def __init__(self, kind, space, address, first, second, programs=None):
-        self.kind, self.space, self.address, self.programs = kind, space, address, programs
-        self.first, self.second, self.count = first, second, 1  # each is (thread, "reads" or "writes", line)
-
-
 class ThreadRun:
     """Thread IR, thread by thread, one program after the other."""
 
@@ -275,21 +259,20 @@ class ThreadRun:
         self.written, self.read = {}, {}  # global address -> {program: (thread, "writes", line, value)}
         self.time, self.log = 0, []
         code = to_python(function)
-        space = dict(f32=f32, i32=i32, div=div, exp=exp, log=log, fmax=fmax, fmin=fmin, NAN=NAN, inf=math.inf)
+        space = globals() | {"inf": math.inf}
         exec(compile(code, f"<{function.name}>", "exec"), space)
         start = memory.addresses()
         params = [start[p.name] if p.name in start else scalars[p.name] for p in function.params]
         self.order = random.Random(seed)
-        self.root = {}
         for z, y, x in itertools.product(*(range(n) for n in reversed(grid))):
-            self.program, self.shared = (x, y, z)[: max(1, len(grid))], {}
-            step = seed is None
-            self.run([space["thread"](self, step, (x, y, z), t, *params) for t in range(function.attrs["threads"])])
+            self.program, self.shared, count = (x, y, z), {}, function.attrs["threads"]
+            self.run([space["thread"](self, seed is None, self.program, t, *params) for t in range(count)])
         self.compare_programs()
 
     def run(self, threads):
         """Let every thread run to its next barrier, look for races, go on."""
-        while True:
+        arrived = {}
+        while "the end" not in arrived:
             active, arrived = list(enumerate(threads)), {}
             if self.seed is not None:
                 self.order.shuffle(active)
@@ -304,10 +287,8 @@ class ThreadRun:
                 active = still
             self.compare_threads()
             if len(arrived) > 1:
-                where = ", ".join(f"thread {ts[0]} at {_place(e)}" for e, ts in arrived.items())
+                where = ", ".join(f"thread {ts[0]} at {e}" for e, ts in arrived.items())
                 self.problems.append(f"Threads wait at different barriers: {where}. A real GPU would hang here.")
-                return
-            if "the end" in arrived:
                 return
 
     # memory
@@ -327,7 +308,7 @@ class ThreadRun:
             self.memory.outside[line, what, ""] += 1
         self.log.append((("global", address), thread, what, line, value, self.time))
         seen = self.written if what == "writes" else self.read
-        seen.setdefault(address, {}).setdefault(self.program, (thread, what, line, value))
+        seen.setdefault(address, {})[self.program] = thread, what, line, value
         return cell if exists else None
 
     def load_global(self, thread, address, line, dtype):
@@ -356,13 +337,16 @@ class ThreadRun:
     def report(self, write, entry, programs=None):
         first, second = (write, entry) if write[5] <= entry[5] else (entry, write)
         kind = f"{second[2][:-1]} after {first[2][:-1]}"
-        same = entry[2] == "writes" and _same(write[4], entry[4])
+        a, b = write[4], entry[4]
+        same = entry[2] == "writes" and (a == b or (a != a and b != b))  # two NaN are the same too
         where = self.harmless if same else self.races
         key = kind, write[0][0], first[3], second[3], programs is None
         if key in where:
             where[key].count += 1
         else:
-            where[key] = Race(kind, *write[0], first[1:4], second[1:4], programs)
+            space, address = write[0]
+            two = dict(first=first[1:4], second=second[1:4])  # each is (thread, "reads" or "writes", line)
+            where[key] = SimpleNamespace(kind=kind, space=space, address=address, programs=programs, count=1, **two)
 
     def compare_programs(self):
         """Two programs have no barrier between them at all, so they must never touch the same output cell."""
@@ -372,11 +356,3 @@ class ThreadRun:
             others += [(p, e) for p, e in self.read.get(address, {}).items() if p != program]
             for other, entry in others:
                 self.report(write, (("global", address), *entry, 0), (program, other))
-
-
-def _place(event):
-    return event if isinstance(event, str) else f"barrier {event}"
-
-
-def _same(a, b):
-    return a == b or (a != a and b != b)

@@ -21,11 +21,17 @@ PYTHON = {
     ast.Lt: operator.lt, ast.LtE: operator.le, ast.Gt: operator.gt, ast.GtE: operator.ge, ast.Eq: operator.eq,
     ast.NotEq: operator.ne, ast.USub: operator.neg, ast.Not: operator.not_, ast.UAdd: operator.pos,
 }  # fmt: skip
+NUMBERS = {"float": float, "int": int, "min": min, "max": max, "abs": abs}  # for constexpr values only
 UNARY = {"exp", "log", "sqrt", "abs"}
 
 
 def power_of_two(n):
     return isinstance(n, int) and n > 0 and n & (n - 1) == 0
+
+
+def type_of(x):
+    """The type of a tile, or the one that a Python number gets next to a tile."""
+    return x.dtype if isinstance(x, Value) else "f32" if isinstance(x, float) else "i32"
 
 
 def assigned_names(body):
@@ -52,6 +58,10 @@ class Frontend:
     def fail(self, message):
         raise CompileError(message, self.source, self.line)
 
+    def fail_if(self, wrong, message):
+        if wrong:
+            self.fail(message)
+
     def emit(self, kind, args, dtype=None, shape=(), root="", **attrs):
         out = Value(dtype, tuple(shape), root=root) if dtype else None
         self.body.append(Op(kind, list(args), out, self.line, attrs))
@@ -63,8 +73,7 @@ class Frontend:
         for node in body:
             self.line = node.lineno
             method = getattr(self, "do_" + type(node).__name__, None)
-            if method is None:
-                self.fail(f"`{type(node).__name__.lower()}` is not supported inside a kernel.")
+            self.fail_if(method is None, f"`{type(node).__name__.lower()}` is not supported inside a kernel.")
             method(node)
 
     def do_Pass(self, node):
@@ -84,8 +93,7 @@ class Frontend:
         self.assign(node.targets[0].id, self.expr(node.value))
 
     def do_AugAssign(self, node):
-        if not isinstance(node.target, ast.Name):
-            self.fail("Only `name += value` works here.")
+        self.fail_if(not isinstance(node.target, ast.Name), "Only `name += value` works here.")
         name = node.target.id
         self.assign(name, self.binary(type(node.op), self.lookup(name), self.expr(node.value)))
 
@@ -96,8 +104,7 @@ class Frontend:
 
     def do_If(self, node):
         test = self.expr(node.test)
-        if isinstance(test, Value):
-            self.fail("`if` needs a value known at compile time. Use tl.where, or a mask on the load or store.")
+        self.fail_if(isinstance(test, Value), "`if` needs a constexpr. For a tile use tl.where, or a mask.")
         self.statements(node.body if test else node.orelse)
 
     def do_For(self, node):
@@ -111,8 +118,7 @@ class Frontend:
         for bound in (low, high, step):
             if not (type(bound) is int or isinstance(bound, Value) and (bound.dtype, bound.shape) == ("i32", ())):
                 self.fail("The limits of range must be int scalars.")
-        if not isinstance(step, int) or step <= 0:
-            self.fail("The step of range must be a positive number known at compile time.")
+        self.fail_if(type(step) is not int or step <= 0, "The step of range must be a positive constexpr.")
         # A name that exists before the loop and is written inside it is carried from round to round.
         names = [n for n in assigned_names(node.body) if n in self.env and n != node.target.id]
         inits = [self.as_value(self.env[n], n) for n in names]
@@ -139,11 +145,10 @@ class Frontend:
 
     def expr(self, node):
         method = getattr(self, "on_" + type(node).__name__, None)
-        if method is None:
-            self.fail(f"`{ast.unparse(node)}` is not supported inside a kernel.")
+        self.fail_if(method is None, f"`{ast.unparse(node)}` is not supported inside a kernel.")
         try:
             return method(node)
-        except (TypeError, ZeroDivisionError, IndexError, KeyError) as error:  # from work on plain Python values
+        except (TypeError, ValueError, ArithmeticError, LookupError) as error:  # from work on plain Python values
             self.fail(f"Can't work out `{ast.unparse(node)}`: {error}.")
 
     def on_Constant(self, node):
@@ -163,12 +168,11 @@ class Frontend:
         value = self.globals.get(name)
         if value is tl or getattr(value, "__module__", None) == tl.__name__:
             return value
-        if name in self.globals:
-            self.fail(f"`{name}` is a global. Pass it to the kernel as a tl.constexpr argument.")
+        self.fail_if(name in self.globals, f"`{name}` is a global. Pass it to the kernel as a tl.constexpr.")
         self.fail(f"`{name}` is not known here. A name first set inside a loop does not exist after it.")
 
     def on_Attribute(self, node):
-        if isinstance(node.value, ast.Name) and self.lookup(node.value.id) is tl:
+        if isinstance(node.value, ast.Name) and self.globals.get(node.value.id) is tl:
             if hasattr(tl, node.attr) and not node.attr.startswith("_"):
                 return getattr(tl, node.attr)
             self.fail(f"tl.{node.attr} is not supported. See language.py for the names that are.")
@@ -187,19 +191,17 @@ class Frontend:
 
     def on_BoolOp(self, node):
         values = [self.expr(v) for v in node.values]
-        if any(isinstance(v, Value) for v in values):
-            self.fail("`and` and `or` don't work on tiles. Write (a) & (b).")
+        self.fail_if(any(isinstance(v, Value) for v in values), "`and` and `or` don't work on tiles. Write (a) & (b).")
         return all(values) if isinstance(node.op, ast.And) else any(values)
 
     def on_Compare(self, node):
-        if len(node.ops) != 1 or type(node.ops[0]) not in COMPARE:
-            self.fail("Only one comparison at a time, with < <= > >= == !=.")
         kind = type(node.ops[0])
+        self.fail_if(len(node.ops) != 1 or kind not in COMPARE, "Only one of < <= > >= == != at a time.")
         a, b = self.expr(node.left), self.expr(node.comparators[0])
         if not isinstance(a, Value) and not isinstance(b, Value):
             return PYTHON[kind](a, b)
-        a, b, _, shape = self.match(a, b)
-        return self.emit(COMPARE[kind], [a, b], "i1", shape)
+        a, b, dtype, shape = self.match(a, b)
+        return self.emit(COMPARE[kind], [a, b], "i1", shape, type=dtype)
 
     def on_Subscript(self, node):
         x = self.expr(node.value)
@@ -214,20 +216,23 @@ class Frontend:
         return self.expand(x, tuple(1 if n else next(sizes) for n in new))
 
     def on_Call(self, node):
+        if isinstance(node.func, ast.Name) and node.func.id in NUMBERS and node.func.id not in self.env:
+            args = [self.expr(a) for a in node.args]
+            if any(isinstance(a, Value) for a in args) or node.keywords:
+                self.fail(f"`{node.func.id}` only works on constexpr values. Use tl.maximum, tl.minimum or tl.abs.")
+            return NUMBERS[node.func.id](*args)
         stub = self.expr(node.func)
-        if not hasattr(stub, "params"):
-            self.fail(f"`{ast.unparse(node.func)}` can't be called inside a kernel. Only tl functions can.")
+        self.fail_if(not hasattr(stub, "params"), f"`{ast.unparse(node.func)}` is not a tl function.")
         names = [p if isinstance(p, str) else p[0] for p in stub.params]
         values = {p[0]: p[1] for p in stub.params if not isinstance(p, str)}
-        if len(node.args) > len(names):
-            self.fail(f"tl.{stub.__name__} takes {', '.join(names)}.")
+        self.fail_if(len(node.args) > len(names), f"tl.{stub.__name__} takes {', '.join(names)}.")
         values.update(zip(names, [self.expr(a) for a in node.args]))
         for keyword in node.keywords:
             if keyword.arg not in names:
                 self.fail(f"tl.{stub.__name__} does not support `{keyword.arg}` here. It takes {', '.join(names)}.")
             values[keyword.arg] = self.expr(keyword.value)
-        if missing := [n for n in names if n not in values]:
-            self.fail(f"tl.{stub.__name__} needs {', '.join(missing)}.")
+        missing = [n for n in names if n not in values]
+        self.fail_if(missing, f"tl.{stub.__name__} needs {', '.join(missing)}.")
         if stub.__name__ in UNARY:
             return self.unary(stub.__name__, values["x"])
         return getattr(self, "tl_" + stub.__name__)(**values)
@@ -247,14 +252,12 @@ class Frontend:
             return float(x) if dtype == "f32" else x
         if x.dtype == dtype:
             return x
-        if (x.dtype, dtype) != ("i32", "f32"):
-            self.fail(f"Can't turn {x.dtype} into {dtype}. For a mask, use tl.where(mask, 1.0, 0.0).")
+        self.fail_if(x.dtype != "i32", f"Can't turn {x.dtype} into {dtype}. For a mask use tl.where(mask, 1.0, 0.0).")
         return self.emit("cast", [x], dtype, x.shape)
 
     def expand(self, x, shape):
         """Add axes of size 1. The elements keep their order."""
-        if len(shape) > 2:
-            self.fail("Tiles can have at most two axes.")
+        self.fail_if(len(shape) > 2, "Tiles can have at most two axes.")
         return self.emit("expand", [x], x.dtype, shape, x.root)
 
     def broadcast(self, x, shape):
@@ -275,11 +278,9 @@ class Frontend:
     def match(self, a, b):
         """Give two operands the same type and shape. A float on either side makes both float."""
         for x in (a, b):
-            if not isinstance(x, (Value, int, float)):
-                self.fail(f"{x!r} is not a number or a tile.")
-        types = [x.dtype if isinstance(x, Value) else "f32" if isinstance(x, float) else "i32" for x in (a, b)]
-        if any(t not in ("f32", "i32") for t in types):
-            self.fail(f"This does not work on {types[0]} and {types[1]}.")
+            self.fail_if(not isinstance(x, (Value, int, float)), f"{x!r} is not a number or a tile.")
+        types = [type_of(a), type_of(b)]
+        self.fail_if(any(t not in ("f32", "i32") for t in types), f"This does not work on {types[0]} and {types[1]}.")
         dtype, shape = "f32" if "f32" in types else "i32", self.common_shape(a, b)
         a, b = (self.broadcast(self.cast(x, dtype), shape) for x in (a, b))
         return a, b, dtype, shape
@@ -287,14 +288,13 @@ class Frontend:
     def binary(self, kind, a, b):
         if not isinstance(a, Value) and not isinstance(b, Value):
             return PYTHON[kind](a, b)
-        if kind not in BINARY:
-            self.fail(f"`{kind.__name__}` is only supported on constexpr values.")
+        self.fail_if(kind not in BINARY, f"`{kind.__name__}` is only supported on constexpr values.")
         name = BINARY[kind]
         pointers = [isinstance(x, Value) and x.dtype[0] == "*" for x in (a, b)]
         if any(pointers):
             pointer, offset = (a, b) if pointers[0] else (b, a)
-            if name != "add" or all(pointers) or isinstance(offset, float) or getattr(offset, "dtype", "i32") != "i32":
-                self.fail("The only arithmetic on arrays is `array + int offset`.")
+            wrong = name != "add" or type_of(offset) != "i32"
+            self.fail_if(wrong, "The only arithmetic on arrays is `array + int offset`.")
             shape = self.common_shape(pointer, offset)
             args = [self.broadcast(pointer, shape), self.broadcast(offset, shape)]
             return self.emit("add", args, pointer.dtype, shape, pointer.root)
@@ -302,8 +302,7 @@ class Frontend:
             shape = self.common_shape(a, b)
             return self.emit("and", [self.broadcast(a, shape), self.broadcast(b, shape)], "i1", shape)
         a, b, dtype, shape = self.match(a, b)
-        if name == "and" and dtype == "f32":
-            self.fail("`&` works on masks and ints, not on floats.")
+        self.fail_if(name == "and" and dtype == "f32", "`&` works on masks and ints, not on floats.")
         if name == "div" and dtype == "i32":  # like Triton: int / int is a float
             a, b, dtype = self.cast(a, "f32"), self.cast(b, "f32"), "f32"
         return self.emit(name, [a, b], dtype, shape)
@@ -317,13 +316,11 @@ class Frontend:
         return self.emit(name, [x], x.dtype, x.shape)
 
     def tl_program_id(self, axis):
-        if axis not in (0, 1, 2):
-            self.fail("The axis of tl.program_id must be 0, 1 or 2.")
+        self.fail_if(axis not in (0, 1, 2), "The axis of tl.program_id must be 0, 1 or 2.")
         return self.emit("program_id", [], "i32", axis=axis)
 
     def tl_arange(self, start, end):
-        if type(start) is not int or type(end) is not int:
-            self.fail("Both ends of tl.arange must be known at compile time. Pass sizes as tl.constexpr.")
+        self.fail_if({type(start), type(end)} != {int}, "Both ends of tl.arange must be constexpr ints.")
         if not ((start == 0 or power_of_two(start)) and power_of_two(end) and power_of_two(end - start)):
             self.fail(f"Both ends of tl.arange must be powers of two (or start at 0), not {start} and {end}.")
         return self.emit("arange", [], "i32", (end - start,), start=start)
@@ -332,10 +329,9 @@ class Frontend:
         shape = shape if isinstance(shape, tuple) else (shape,)
         if not all(map(power_of_two, shape)) or len(shape) not in (1, 2):
             self.fail(f"A tile needs one or two sizes that are powers of two, not {shape}.")
-        if not isinstance(dtype, tl.dtype) or getattr(value, "shape", ()):
-            self.fail("tl.full needs a scalar value and a dtype, tl.float32 or tl.int32.")
-        if dtype is tl.int32 and isinstance(value, float):
-            self.fail(f"{value} is a float, but the tile is tl.int32.")
+        wrong = not isinstance(dtype, tl.dtype) or getattr(value, "shape", ())
+        self.fail_if(wrong, "A tile needs a scalar value and a dtype, tl.float32 or tl.int32.")
+        self.fail_if(dtype is tl.int32 and isinstance(value, float), f"{value} is a float, but the tile is tl.int32.")
         return self.emit("full", [self.cast(value, dtype.name)], dtype.name, shape)
 
     def tl_zeros(self, shape, dtype):
@@ -343,34 +339,27 @@ class Frontend:
 
     def memory(self, pointer, value, mask):
         """What load and store have in common: check the types, then give everything the same shape."""
-        if not isinstance(pointer, Value) or pointer.dtype[0] != "*":
-            self.fail("The first argument must be a pointer, for example x_ptr + offsets.")
-        if mask is not None and getattr(mask, "dtype", None) != "i1":
-            self.fail("The mask must come from a comparison, for example offsets < n.")
+        self.fail_if(type_of(pointer)[0] != "*", "The first argument must be a pointer, for example x_ptr + offsets.")
+        self.fail_if(mask is not None and type_of(mask) != "i1", "A mask is a comparison, for example offsets < n.")
         shape = self.common_shape(pointer, value, mask)
-        if shape and not pointer.shape:
-            self.fail("The pointer is a single address, but the value or mask is a tile. Add offsets to it.")
+        self.fail_if(shape and not pointer.shape, "This is a single address, but the value or mask is a tile.")
         if value is not None:
-            if pointer.dtype == "*i32" and (isinstance(value, float) or getattr(value, "dtype", "i32") != "i32"):
-                self.fail("This array holds int32, but the value is a float.")
+            wrong = pointer.dtype == "*i32" and type_of(value) != "i32"
+            self.fail_if(wrong, "This array holds int32, but the value does not.")
             value = self.broadcast(self.cast(value, pointer.dtype[1:]), shape)
         return self.broadcast(pointer, shape), value, self.broadcast(mask, shape), shape
 
     def tl_load(self, pointer, mask, other):
-        if other is not None and mask is None:
-            self.fail("`other=` needs a `mask=`.")
+        self.fail_if(other is not None and mask is None, "`other=` needs a `mask=`.")
         pointer, other, mask, shape = self.memory(pointer, other, mask)
         return self.emit("load", [pointer, mask, other], pointer.dtype[1:], shape)
 
     def tl_store(self, pointer, value, mask):
-        if value is None:
-            self.fail("tl.store needs a value.")
+        self.fail_if(value is None, "tl.store needs a value.")
         pointer, value, mask, _ = self.memory(pointer, value, mask)
         self.emit("store", [pointer, value, mask])
 
     def tl_maximum(self, x, y, kind="max"):
-        if not isinstance(x, Value) and not isinstance(y, Value):
-            return max(x, y) if kind == "max" else min(x, y)
         a, b, dtype, shape = self.match(x, y)
         return self.emit(kind, [a, b], dtype, shape)
 
@@ -378,8 +367,7 @@ class Frontend:
         return self.tl_maximum(x, y, "min")
 
     def tl_where(self, condition, x, y):
-        if getattr(condition, "dtype", None) != "i1":
-            self.fail("The condition of tl.where must come from a comparison, for example x > 0.")
+        self.fail_if(type_of(condition) != "i1", "The condition must be a comparison, for example x > 0.")
         x, y, dtype, _ = self.match(x, y)
         shape = self.common_shape(condition, x, y)
         args = [self.broadcast(v, shape) for v in (condition, x, y)]
@@ -389,8 +377,7 @@ class Frontend:
         if not isinstance(x, Value) or not x.shape or x.dtype not in ("f32", "i32"):
             self.fail("A reduction needs a tile of floats or ints.")
         axis = axis + len(x.shape) if isinstance(axis, int) and axis < 0 else axis
-        if axis is not None and axis not in range(len(x.shape)):
-            self.fail(f"This tile has the shape {x.shape}, so there is no axis {axis}.")
+        self.fail_if(axis not in (None, *range(len(x.shape))), f"The shape is {x.shape}, so there is no axis {axis}.")
         shape = () if axis is None else x.shape[:axis] + x.shape[axis + 1 :]
         return self.emit("reduce", [x], x.dtype, shape, how=how, axis=axis)
 
@@ -404,6 +391,5 @@ class Frontend:
         shapes = [getattr(x, "shape", ()) for x in (input, other)]
         if any(len(s) != 2 for s in shapes) or shapes[0][1] != shapes[1][0]:
             self.fail(f"tl.dot needs tiles of shape (M, K) and (K, N), not {shapes[0]} and {shapes[1]}.")
-        if input.dtype != "f32" or other.dtype != "f32":
-            self.fail("tl.dot only supports float32.")
+        self.fail_if(input.dtype != "f32" or other.dtype != "f32", "tl.dot only supports float32.")
         return self.emit("dot", [input, other], "f32", (shapes[0][0], shapes[1][1]))

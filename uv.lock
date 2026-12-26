@@ -289,6 +289,11 @@ dev = [
     { name = "ruff" },
 ]
 
+[package.dev-dependencies]
+dev = [
+    { name = "tiny-triton", extra = ["dev"] },
+]
+
 [package.metadata]
 requires-dist = [
     { name = "numpy" },
@@ -297,3 +302,6 @@ requires-dist = [
     { name = "ruff", marker = "extra == 'dev'" },
 ]
 provides-extras = ["dev"]
+
+[package.metadata.requires-dev]
+dev = [{ name = "tiny-triton", extras = ["dev"], editable = "." }]

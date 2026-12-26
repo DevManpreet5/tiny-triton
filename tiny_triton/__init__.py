@@ -5,19 +5,23 @@
 """
 
 import ast
+import copy
 import functools
 import inspect
+import sys
 import textwrap
 
 import numpy as np
 
 from . import language
 from .frontend import Frontend
-from .interp import MARKER, Memory, ThreadRun, run_block
+from .interp import MARKER, Memory, ThreadRun, kind_of, run_block
 from .ir import CompileError, Printer, Source
 from .lower import drop_barrier, lower
+from .ptx import Ptx
+from .runtime import run_gpu, start
 
-__all__ = ["CompileError", "check", "cdiv", "jit", "language"]
+__all__ = ["CompileError", "check", "cdiv", "explain", "jit", "language"]
 
 
 def cdiv(x, y):
@@ -33,6 +37,7 @@ class Compiled:
         self.thread = lower(self.block, num_warps)
         roots = {k: {op.args[0].root for op in self.block.ops() if op.kind == k} for k in ("load", "store")}
         self.outputs = roots["store"] - roots["load"]  # only written, never read
+        self.loaded = {}  # CUDA context -> the function on the GPU
 
 
 class Kernel:
@@ -66,10 +71,8 @@ class Kernel:
             elif isinstance(value, (float, np.floating)):
                 kinds[name], scalars[name] = "f32", float(np.float32(value))
             else:
-                raise CompileError(
-                    f"`{name}` is a {type(value).__name__}. Arguments can be arrays, ints and floats. "
-                    "Anything else has to be marked with tl.constexpr."
-                )
+                what = f"`{name}` is a {type(value).__name__}. "
+                raise CompileError(what + "Only arrays, ints and floats work, or mark it with tl.constexpr.")
         return kinds, arrays, scalars
 
     def compile(self, kinds, num_warps=4):
@@ -77,6 +80,25 @@ class Kernel:
         if key not in self.cache:
             self.cache[key] = Compiled(self, kinds, num_warps)
         return self.cache[key]
+
+    def __getitem__(self, grid):
+        def launch(*args, num_warps=4, **kwargs):
+            kinds, arrays, scalars = self.bind(args, kwargs)
+            compiled, axes = self.compile(kinds, num_warps), three_axes(grid)
+            if all(isinstance(a, np.ndarray) for a in arrays.values()):
+                memory = Memory(arrays)
+                run_gpu(compiled, memory, scalars, axes)
+                for name, array in arrays.items():
+                    array[...] = memory.array(name)
+                return
+            stream = None
+            for name, tensor in arrays.items():
+                if not getattr(tensor, "is_cuda", False) or not tensor.is_contiguous():
+                    raise CompileError(f"`{name}` must be a contiguous torch tensor on the GPU, like all other arrays.")
+                stream = sys.modules["torch"].cuda.current_stream(tensor.device).cuda_stream
+            start(compiled, axes, {n: a.data_ptr() for n, a in arrays.items()}, scalars, stream)
+
+        return launch
 
 
 def jit(function):
@@ -102,19 +124,20 @@ class Report:
     """The result of a check. `failed` names the checks that found something."""
 
     def __init__(self, source):
-        self.source, self.messages, self.failed, self.notes = source, [], [], []
+        self.source, self.messages, self.failed, self.notes, self.also = source, [], [], [], ""
 
     def add(self, check, label, *lines):
-        if check not in self.failed:
-            self.failed.append(check)
+        self.failed += [check] if check not in self.failed else []
         self.messages.append("\n      ".join([f"{label:<4}  {lines[0]}", *lines[1:]]))
 
     def place(self, access):
         thread, what, line = access
-        return f"thread {thread:<2} {what:<7}  {self.source.name}:{line:<4} {self.source.text(line)}"
+        text = self.source.text(line)
+        text = text if len(text) <= 80 else text[:77] + "..."
+        return f"thread {thread:<2} {what:<7}  {self.source.name}:{line:<4} {text}"
 
     def __str__(self):
-        text = self.messages or ["PASS  output right, guard areas untouched, 0 races"]
+        text = self.messages or ["PASS  output right, guard areas untouched" + self.also]
         return "\n".join(text + self.notes)
 
 
@@ -127,15 +150,11 @@ def compare(report, memory, wanted, outputs, who):
         if not bad.any():
             continue
         first = tuple(int(i) for i in np.argwhere(bad)[0])
-        marker = np.asarray(MARKER["f32" if actual.dtype == np.float32 else "i32"], actual.dtype)
+        marker = actual.dtype.type(MARKER[kind_of(actual)])
         never = int((bad & (actual == marker)).sum()) if name in outputs else 0
-        report.add(
-            "output",
-            "FAIL",
-            f"output wrong in {int(bad.sum())} of {bad.size} cells{who}",
-            f"{name}[{', '.join(map(str, first))}] is {actual[first]:.6g}, it should be {reference[first]:.6g}",
-            *([f"{never} of these cells were never written"] if never else []),
-        )
+        cell = f"{name}[{', '.join(map(str, first))}] is {actual[first]:.6g}, it should be {reference[first]:.6g}"
+        cell += f". {never} of these cells were never written" if never else ""
+        report.add("output", "FAIL", f"output wrong in {int(bad.sum())} of {bad.size} cells{who}", cell)
     for name, position, count in memory.damaged_guards():
         report.add("guards", "FAIL", f"wrote outside `{name}`: {count} cells, the first one at position {position}")
     for (line, what, _), count in memory.outside.items():
@@ -143,22 +162,29 @@ def compare(report, memory, wanted, outputs, who):
         report.add("guards", "FAIL", f"{what} {count} cells that are outside of every array", place)
 
 
-def check(kernel, grid, args, num_warps=4, expected=None, drop=None):
+def check(kernel, grid, args, num_warps=4, expected=None, drop=None, gpu=False):
     """Run a kernel without a GPU and look for wrong output, damaged guard areas and races.
 
     args: name -> numpy array or number. expected: name -> what an array should hold afterwards. Without it the
     reference is only the Block IR, which finds compiler bugs but not a mistake in the kernel itself.
     drop: leave out one barrier, counted from 0, to see what happens.
+    gpu: run the PTX on a real GPU instead of the Thread IR here. Checks the output and the guard areas, not races.
     """
     kinds, arrays, scalars = kernel.bind((), args)
     compiled = kernel.compile(kinds, num_warps)
-    thread = compiled.thread if drop is None else drop_barrier(compiled.thread, drop)
+    if drop is not None:
+        compiled = copy.copy(compiled)
+        compiled.thread, compiled.loaded = drop_barrier(compiled.thread, drop), {}
     grid, report = three_axes(grid), Report(kernel.source)
     reference = Memory(arrays, compiled.outputs)
     run_block(compiled.block, reference, scalars, grid)
     wanted = {name: reference.array(name) for name in arrays} | (expected or {})
     memory = Memory(arrays, compiled.outputs)
-    run = ThreadRun(thread, memory, scalars, grid)
+    if gpu:
+        run_gpu(compiled, memory, scalars, grid)
+        compare(report, memory, wanted, compiled.outputs, " on the GPU")
+        return report
+    run = ThreadRun(compiled.thread, memory, scalars, grid)
     compare(report, memory, wanted, compiled.outputs, "")
     for problem in run.problems:
         report.add("barriers", "FAIL", problem)
@@ -176,12 +202,25 @@ def check(kernel, grid, args, num_warps=4, expected=None, drop=None):
         report.add("races", "RACE", f"{race.kind} in {where}", *places, why + ending)
     if not report.failed:  # once more in a shuffled order: does the result depend on it?
         memory = Memory(arrays, compiled.outputs)
-        ThreadRun(thread, memory, scalars, grid, seed=0)
+        ThreadRun(compiled.thread, memory, scalars, grid, seed=0)
         compare(report, memory, wanted, compiled.outputs, " when the threads run in a different order")
+        report.also = ", 0 races"
     if run.harmless:
         report.notes.append(f"note  {len(run.harmless)} harmless: threads write the same value to the same place")
     return report
 
 
-def show(function):
-    return Printer(function).text()
+def explain(kernel, args, num_warps=4, limit=4):
+    """Each line of the kernel with the Block IR, Thread IR and PTX it turns into, `limit` lines of each."""
+    compiled = kernel.compile(kernel.bind((), args)[0], num_warps)
+    stages = {stage: list(Printer(getattr(compiled, stage)).lines()) for stage in ("block", "thread")}
+    stages["ptx"] = Ptx(compiled.thread).lines
+    out = []
+    for number, python in enumerate(kernel.source.lines, kernel.source.first):
+        out.append(f"{number:>4}  {python.rstrip()}")
+        for stage, lines in stages.items():
+            mine = [text.strip() for text, line in lines if line == number and text]
+            out += [f"        {stage:<7} {text}" for text in mine[:limit]]
+            if limit and len(mine) > limit:
+                out.append(f"        {stage:<7} ... {len(mine) - limit} more")
+    return "\n".join(out)

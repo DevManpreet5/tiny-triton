@@ -9,7 +9,6 @@ from dataclasses import dataclass, field
 
 SIZE = {"f32": 4, "i32": 4, "*f32": 8, "*i32": 8}  # bytes. A type that starts with * is a pointer.
 
-COMPARISONS = ("lt", "le", "gt", "ge", "eq", "ne")
 
 
 class CompileError(Exception):
@@ -51,10 +50,8 @@ class Op:
 
     @property
     def dtype(self):
-        """The type the op works on. A comparison returns i1 but works on the type of its inputs."""
-        if self.kind in COMPARISONS:
-            return next(a.dtype for a in self.args if isinstance(a, Value))
-        return self.out.dtype
+        """The type the op works on. A comparison returns i1, so it says the type of its inputs in `type`."""
+        return self.attrs.get("type") or self.out.dtype
 
 
 @dataclass(eq=False)
@@ -91,8 +88,8 @@ class Printer:
             self.names[value] = f"%{base}.{count}" if count or not value.name else f"%{base}"
         return self.names[value]
 
-    def lines(self, body=None, depth=1):
-        """(depth, text, source line) for each op."""
+    def lines(self, body=None, tab="  "):
+        """(text, source line) for each op."""
         for op in self.function.body if body is None else body:
             if op.kind == "for":
                 carried = ", ".join(
@@ -100,20 +97,18 @@ class Printer:
                 )
                 low, high, step = map(self.name, op.args[:3])
                 head = f"for {self.name(op.attrs['index'])} = {low} to {high} step {step}"
-                yield depth, head + (f", carry {carried}" if carried else "") + " {", op.line
-                yield from self.lines(op.body, depth + 1)
+                yield tab + head + (f", carry {carried}" if carried else "") + " {", op.line
+                yield from self.lines(op.body, tab + "  ")
                 yields = ", ".join(map(self.name, op.attrs["yields"]))
-                yield depth, "}" + (f" next {yields}" if yields else ""), op.line
+                yield tab + "}" + (f" next {yields}" if yields else ""), op.line
                 continue
             args = ", ".join(self.name(a) for a in op.args)
             extra = "".join(f" {k}={v}" for k, v in op.attrs.items())
             left = f"{self.name(op.out)}: {type_name(op.out)} = " if op.out else ""
-            yield depth, f"{left}{op.kind}{extra} {args}".rstrip(), op.line
+            yield f"{tab}{left}{op.kind}{extra} {args}".rstrip(), op.line
 
     def text(self):
         params = ", ".join(f"{self.name(p)}: {type_name(p)}" for p in self.function.params)
         extra = "".join(f" {k}={v}" for k, v in self.function.attrs.items() if isinstance(v, int))
-        out = [f"{self.function.name}({params}){extra} {{"]
-        for depth, text, line in self.lines():
-            out.append(f"{'  ' * depth + text:<78} ; line {line}")
-        return "\n".join([*out, "}"])
+        body = [f"{text:<78} ; line {line}" for text, line in self.lines()]
+        return "\n".join([f"{self.function.name}({params}){extra} {{", *body, "}"])

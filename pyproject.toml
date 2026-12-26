@@ -13,6 +13,13 @@ dependencies = ["numpy"]
 [project.optional-dependencies]
 dev = ["pytest", "pytest-xdist", "ruff"]
 
+# `uv run` installs this group by itself, into .venv
+[dependency-groups]
+dev = ["tiny-triton[dev]"]
+
+[tool.uv.sources]
+tiny-triton = { workspace = true }
+
 [tool.hatch.build.targets.wheel]
 packages = ["tiny_triton"]
 

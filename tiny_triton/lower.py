@@ -41,11 +41,6 @@ class Index:
     def __mul__(self, factor):
         return Index(self.const * factor, tuple((r, f * factor) for r, f in self.terms))
 
-    @property
-    def registers(self):
-        """The part without the constant."""
-        return Index(0, self.terms)
-
 
 def elements(shape):
     return shape[0] * elements(shape[1:]) if shape else 1
@@ -77,6 +72,7 @@ class Lower:
         self.known = [{}]  # registers that can be reused, one dict for each loop we are in
         self.slots = {p: [p] for p in block.params}  # block value -> one register for each slot
         self.definition = {}  # block value -> its op, for values that can be computed again
+        self.views = {}  # block value -> the expand op that made it. The elements stay where they are.
         self.lines = {}  # block value -> the line that made it
         self.pending, self.head, self.open = {}, [], True  # for the barriers, see access()
         self.regions, self.barriers = [], 0
@@ -84,6 +80,8 @@ class Lower:
         self.shared = self.emit("smem", [], "i32", "smem")
         self.top, self.body = self.body, []  # positions are computed once, before everything else
         self.lower(block.body)
+        if not self.regions:
+            self.top = [op for op in self.top if op.out is not self.shared]
         self.function.body = self.top + self.body
         size = sum(r["bytes"] for r in self.regions)
         if size > MAX_SHARED:
@@ -107,12 +105,12 @@ class Lower:
         self.known[-1][key] = result = make()
         return result
 
-    def at_top(self, kind, args, dtype, name):
+    def at_top(self, kind, args, dtype, name, **attrs):
         """Like emit, but only once and before the first loop, so that it can be used everywhere."""
         key = (kind, *args)
         if key not in self.known[0]:
             self.known[0][key] = Value(dtype, (), name)
-            self.top.append(Op(kind, list(args), self.known[0][key], self.source.first))
+            self.top.append(Op(kind, list(args), self.known[0][key], self.source.first, attrs))
         return self.known[0][key]
 
     # positions
@@ -120,11 +118,9 @@ class Lower:
     def position(self, shape, slot):
         """Where the element in this slot sits, as one Index for each axis."""
         flat = Index(slot * self.T, ((self.tid, 1),))
-        if len(shape) < 2:
+        if sum(n > 1 for n in shape) < 2:
             return tuple(Index() if n == 1 else flat for n in shape)
-        rows, columns = shape
-        if rows == 1 or columns == 1:
-            return Index() if rows == 1 else flat, Index() if columns == 1 else flat
+        columns = shape[1]
         if self.T <= columns:  # a row is spread over all threads
             return Index(flat.const // columns), Index(flat.const % columns, flat.terms)
         shift = columns.bit_length() - 1
@@ -136,28 +132,24 @@ class Lower:
         return [self.position(shape, k) for k in range(max(1, elements(shape) // self.T))]
 
     def active(self, shape):
-        """A predicate that is off in threads that own nothing of this tile. None if every thread owns something."""
+        """A predicate that is off in threads that own nothing of this tile. None if every thread has something. That
+        is also so for a scalar, which all threads have."""
         n = elements(shape)
-        if n >= self.T:
+        if n >= self.T or not shape:
             return None
-        return self.at_top("lt", [self.tid, n], "i1", "active")
+        return self.at_top("lt", [self.tid, n], "i1", "active", type="i32")
 
     def register(self, index):
         """Compute an Index into a register, or give the plain number if there is no register in it."""
 
-        def total():
-            result = None
-            for register, factor in index.terms:
-                term = register if factor == 1 else self.emit("mul", [register, factor], "i32")
-                result = term if result is None else self.emit("add", [result, term], "i32")
-            return result
+        def math(kind, a, b):
+            return self.once((kind, a, b), lambda: self.emit(kind, [a, b], "i32"))
 
-        if not index.terms:
-            return index.const
-        base = self.once(("sum", frozenset(index.terms)), total)
-        if not index.const:
-            return base
-        return self.once(("sum", base, index.const), lambda: self.emit("add", [base, index.const], "i32"))
+        result = None
+        for register, factor in index.terms:
+            term = register if factor == 1 else math("mul", register, factor)
+            result = math("add", result, term) if result else term
+        return index.const if not result else math("add", result, index.const) if index.const else result
 
     # reading a value
 
@@ -167,6 +159,8 @@ class Lower:
             return value  # a number, or None
         if not value.shape:
             return self.slots[value][0]
+        if value in self.views:
+            return self.compute(self.views[value], index, active)
         if value in self.definition:
             return self.once((value, index), lambda: self.compute(self.definition[value], index, active))
         own = self.positions(value.shape)
@@ -180,7 +174,7 @@ class Lower:
     def compute(self, op, index, active):
         """One element of the result of an op that works element by element."""
         if op.kind == "full":
-            return op.args[0] if not isinstance(op.args[0], Value) else self.read(op.args[0])
+            return self.read(op.args[0])
         if op.kind == "arange":
             return self.register(index[0] + op.attrs["start"])
         if op.kind == "expand":
@@ -190,7 +184,7 @@ class Lower:
             source = tuple(Index() if n == 1 else i for n, i in zip(op.args[0].shape, index))
             return self.read(op.args[0], source, active)
         args = [self.read(a, index, active) for a in op.args]
-        return self.emit(op.kind, args, op.out.dtype, op.out.name, op.line)
+        return self.emit(op.kind, args, op.out.dtype, op.out.name, op.line, **op.attrs)
 
     # shared memory and barriers
 
@@ -204,7 +198,7 @@ class Lower:
     def address(self, region, index):
         """(register, offset in bytes) of one cell of a region."""
         index = index * SIZE.get(self.regions[region]["dtype"], 4) + Index(0, ((self.shared, 1),))
-        return self.register(index.registers), index.const + self.regions[region]["start"]
+        return self.register(Index(0, index.terms)), index.const + self.regions[region]["start"]
 
     def load_shared(self, region, index, active, name=""):
         base, offset = self.address(region, index)
@@ -212,7 +206,7 @@ class Lower:
         kind = "i32" if dtype == "i1" else dtype
         other = None if active is None else UNDEFINED.get(kind, 0)
         out = self.emit("ld", [base, active, other], kind, name, space="shared", offset=offset)
-        return self.emit("ne", [out, 0], "i1", name) if dtype == "i1" else out
+        return self.emit("ne", [out, 0], "i1", name, type="i32") if dtype == "i1" else out
 
     def store_shared(self, region, index, value, active, line):
         dtype = self.regions[region]["dtype"]
@@ -247,9 +241,9 @@ class Lower:
         self.barriers += 1
         self.pending, self.open = {}, False
 
-    def loop(self, low, high, step, inits, dtypes, names, make_body):
-        """Emit a loop. make_body(index, phis) returns the next value of each phi."""
-        phis = [Value(d, (), n) for d, n in zip(dtypes, names)]
+    def loop(self, low, high, step, inits, like, make_body):
+        """Emit a loop. Each phi gets its type and name from `like`. make_body(index, phis) returns the next values."""
+        phis = [Value(v.dtype, (), v.name) for v in like]
         index, line = Value("i32", (), "i"), self.line
         around, head, was_open = self.body, self.head, self.open
         before = dict(self.pending)
@@ -281,8 +275,10 @@ class Lower:
             tiles = [a for a in op.args if isinstance(a, Value) and a.shape]
             if op.out and op.out.shape and op.kind in RECOMPUTE and all(a in self.definition for a in tiles):
                 self.definition[op.out] = op  # nothing to do until someone reads it
+            elif op.kind == "expand":
+                self.views[op.out] = op
             elif op.kind in RECOMPUTE:
-                active = self.active(op.out.shape) if op.out.shape else None
+                active = self.active(op.out.shape)
                 self.slots[op.out] = [self.compute(op, index, active) for index in self.positions(op.out.shape)]
             else:
                 getattr(self, "do_" + op.kind)(op)
@@ -298,7 +294,7 @@ class Lower:
 
     def do_load(self, op):
         pointer, mask, other = op.args
-        active, registers = self.active(op.out.shape) if op.out.shape else None, []
+        active, registers = self.active(op.out.shape), []
         for index in self.positions(op.out.shape):
             on = self.both(self.read(mask, index, active), active)
             default = UNDEFINED[op.out.dtype] if other is None else self.read(other, index, active)
@@ -308,7 +304,7 @@ class Lower:
 
     def do_store(self, op):
         pointer, value, mask = op.args
-        active = self.active(pointer.shape)  # a single address is written by thread 0 only
+        active = self.active(pointer.shape or (1,))  # a single address is written by thread 0 only
         for index in self.positions(pointer.shape):
             on = self.both(self.read(mask, index, active), active)
             args = [self.read(pointer, index, active), self.read(value, index, active), on]
@@ -329,7 +325,7 @@ class Lower:
             parts, part = min(size, self.T), Index(0, ((self.tid, 1),))
         else:
             results_at_once = min(x.shape[1], self.T) if axis == 0 else 1
-            parts, part = min(x.shape[axis], self.T // results_at_once), index[axis].registers
+            parts, part = min(x.shape[axis], self.T // results_at_once), Index(0, index[axis].terms)
         if parts == 1 and shape:
             self.slots[op.out] = [partial[index[0]] for index in self.positions(shape)]
             return
@@ -339,24 +335,21 @@ class Lower:
             self.store_shared(region, target * parts + part, value, active, op.line)
         self.access(region, "read")
         start = {"add": {"f32": 0.0, "i32": 0}, "max": {"f32": float("nan"), "i32": -(2**31)}}[how][dtype]
-        mine, owner = self.positions(shape), self.active(shape) if shape else None
+        mine, owner = self.positions(shape), self.active(shape)
 
         def body(i, totals):
             cells = [(index[0] if index else Index()) * parts + Index(0, ((i, 1),)) for index in mine]
             values = [self.load_shared(region, cell, owner) for cell in cells]
             return [self.emit(how, [t, v], dtype, name) for t, v in zip(totals, values)]
 
-        n = len(mine)
-        self.slots[op.out] = self.loop(0, parts, 1, [start] * n, [dtype] * n, [name] * n, body)
+        self.slots[op.out] = self.loop(0, parts, 1, [start] * len(mine), [op.out] * len(mine), body)
 
     def do_dot(self, op):
         a, b = op.args
-        for x in (a, b):
-            if x not in self.definition:
-                self.publish(x)
-        for x in (a, b):  # wait here, not in every round of the loop below
-            if x not in self.definition:
-                self.access(self.publish(x), "read")
+        tiles = [self.views[x].args[0] if x in self.views else x for x in op.args]
+        regions = [self.publish(x) for x in tiles if x not in self.definition]
+        for region in regions:  # wait here, not in every round of the loop below
+            self.access(region, "read")
         mine, active, n = self.positions(op.out.shape), self.active(op.out.shape), op.out.name
 
         def body(k, totals):
@@ -364,17 +357,14 @@ class Lower:
             pairs = [(self.read(a, (row, k), active), self.read(b, (k, column), active)) for row, column in mine]
             return [self.emit("fma", [x, y, total], "f32", n) for (x, y), total in zip(pairs, totals)]
 
-        count = len(mine)
-        self.slots[op.out] = self.loop(0, a.shape[1], 1, [0.0] * count, ["f32"] * count, [n] * count, body)
+        self.slots[op.out] = self.loop(0, a.shape[1], 1, [0.0] * len(mine), [op.out] * len(mine), body)
 
     def do_for(self, op):
-        phis, inits, dtypes, names = op.attrs["phis"], [], [], []  # one entry for each slot of each phi
+        phis, inits, like = op.attrs["phis"], [], []  # one entry for each slot of each phi
         for phi, init in zip(phis, op.args[3:]):
-            active = self.active(phi.shape) if phi.shape else None
-            registers = [self.read(init, index, active) for index in self.positions(phi.shape)]
-            inits += registers
-            dtypes += [phi.dtype] * len(registers)
-            names += [phi.name] * len(registers)
+            active = self.active(phi.shape)
+            inits += [self.read(init, index, active) for index in self.positions(phi.shape)]
+            like += [phi] * len(self.positions(phi.shape))
 
         def body(index, registers):
             self.slots[op.attrs["index"]], rest = [index], iter(registers)
@@ -385,9 +375,9 @@ class Lower:
             self.lower(op.body)
             self.line, yields = op.line, []
             for phi, new in zip(phis, op.attrs["yields"]):
-                active = self.active(phi.shape) if phi.shape else None
+                active = self.active(phi.shape)
                 yields += [self.read(new, index, active) for index in self.positions(phi.shape)]
             return yields
 
         low, high = self.read(op.args[0]), self.read(op.args[1])
-        self.loop(low, high, op.args[2], inits, dtypes, names, body)
+        self.loop(low, high, op.args[2], inits, like, body)
