@@ -4,7 +4,7 @@ import numpy as np
 import pytest
 from helpers import example, floats
 from kernels import write_kernel
-from test_examples import MATMUL, SOFTMAX
+from test_examples import ATTENTION, MATMUL, SOFTMAX
 from test_fuzz import arguments, load_kernel
 from test_planted_bugs import BARRIERS, PLANTED, SIZES
 
@@ -32,6 +32,12 @@ def test_softmax(sizes, num_warps):
 @pytest.mark.parametrize("num_warps", [1, 4, 8])
 def test_matmul(sizes, num_warps):
     report = triton.check(**example("matmul").case(*sizes), num_warps=num_warps, gpu=True)
+    assert not report.failed, report
+
+
+@pytest.mark.parametrize("sizes", [*ATTENTION, (300, 100, 64, 16, 128, 32)], ids=str)
+def test_attention(sizes):
+    report = triton.check(**example("attention").case(*sizes), gpu=True)
     assert not report.failed, report
 
 

@@ -77,6 +77,7 @@ def same_file_in_both():
         ("vector_add", [(1000, 256), (1_000_003, 1024)]),
         ("softmax", [(9, 60, 4, 64), (100, 1001, 8, 1024), (64, 1024, 1, 1024)]),
         ("matmul", [(40, 37, 50, 32, 32, 16), (300, 211, 129, 32, 32, 32)]),
+        ("attention", [(20, 50, 40, 16, 64, 32), (300, 100, 64, 16, 128, 32)]),
     ):
         for size in sizes:
             for who in ("tiny", "triton"):
@@ -148,6 +149,7 @@ def timings():
         ("softmax", (4096, 1024, 4, 1024)),
         ("matmul", (1024, 1024, 1024, 32, 32, 32)),
         ("matmul", (1024, 1024, 1024, 64, 64, 16)),
+        ("attention", (4096, 128, 64, 16, 128, 32)),
     ):
         for who in ("tiny", "triton"):
             entry = dict(kernel=name, sizes=sizes, who=who)

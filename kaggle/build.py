@@ -27,7 +27,7 @@ METADATA = {
 def main():
     packed = io.BytesIO()
     with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as archive:
-        for folder in ("tiny_triton", "examples", "tests", "scripts"):
+        for folder in ("tiny_triton", "examples", "demos", "tests", "scripts"):
             for path in sorted((ROOT / folder).glob("*.py")):
                 archive.write(path, path.relative_to(ROOT))
         archive.write(ROOT / "pyproject.toml", "pyproject.toml")

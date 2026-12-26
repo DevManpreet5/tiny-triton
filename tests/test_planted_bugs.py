@@ -6,8 +6,14 @@ from helpers import example
 
 import tiny_triton as triton
 
-SIZES = dict(vector_add=(1000, 256), softmax=(9, 60, 4, 64), matmul=(40, 37, 50, 32, 32, 16))
+SIZES = dict(
+    vector_add=(1000, 256),
+    softmax=(9, 60, 4, 64),
+    matmul=(40, 37, 50, 32, 32, 16),
+    attention=(20, 50, 40, 16, 64, 32),
+)
 BARRIERS = [("softmax", i) for i in range(4)] + [("matmul", i) for i in range(2)]
+BARRIERS += [("attention", i) for i in range(8)]
 
 
 @pytest.mark.parametrize("name", SIZES)
