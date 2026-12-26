@@ -92,7 +92,8 @@ def test_write_after_read():
 def test_an_access_that_is_switched_off_does_not_count():
     tid, address, start = tid_and_address()
     on = reg("i1")
-    body = [*start, Op("lt", [tid, 1], on), shared("st", 0, 1, 7, on), shared("ld", address, 2, reg(), offset=4)]
+    only_thread_0 = Op("lt", [tid, 1], on, 0, {"type": "i32"})
+    body = [*start, only_thread_0, shared("st", 0, 1, 7, on), shared("ld", address, 2, reg(), offset=4)]
     assert not run(body).races  # thread 0 writes cell 0, and nobody reads cell 0
 
 
@@ -121,7 +122,7 @@ def test_threads_at_different_barriers():
     on, rounds = reg("i1"), reg()
     body = [Op("barrier", [], None, 1, {"id": 0})]
     result = run([
-        *start, Op("lt", [tid, 2], on), Op("select", [on, 2, 1], rounds),
+        *start, Op("lt", [tid, 2], on, 0, {"type": "i32"}), Op("select", [on, 2, 1], rounds),
         Op("for", [0, rounds, 1], None, 1, dict(index=reg(), phis=[], yields=[]), body),
     ])  # fmt: skip
     assert "different barriers" in result.problems[0]
@@ -152,7 +153,8 @@ def test_guards_see_writes_and_reads_outside():
 def test_a_write_past_every_guard_is_seen_too():
     memory = Memory({"x": floats(4)})
     out = Value("*f32", (), "x", "x")
-    run([Op("st", [out, 1.0, None], None, 3, dict(type="f32", space="global", offset=1 << 30))], 1, None, [out], memory)
+    store = Op("st", [out, 1.0, None], None, 3, dict(type="f32", space="global", offset=1 << 30))
+    run([store], threads=1, params=[out], memory=memory)
     assert not memory.damaged_guards()
     assert memory.outside
 
