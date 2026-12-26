@@ -1,4 +1,8 @@
-"""Packs the project into one script for Kaggle: kaggle/out/script.py and kernel-metadata.json."""
+"""Packs the project into one script for Kaggle: kaggle/out/script.py and kernel-metadata.json.
+
+If the queue for a batch run is long: `kaggle kernels push -p kaggle/out --no-run`, then open the notebook in the
+browser, turn the session on and press Run All. An interactive session got its T4 at once.
+"""
 
 import base64
 import io
@@ -30,7 +34,8 @@ def main():
         for folder in ("tiny_triton", "examples", "demos", "tests", "scripts"):
             for path in sorted((ROOT / folder).glob("*.py")):
                 archive.write(path, path.relative_to(ROOT))
-        archive.write(ROOT / "pyproject.toml", "pyproject.toml")
+        for name in ("pyproject.toml", "README.md", "kaggle/results/results.json"):
+            archive.write(ROOT / name, name)
     script = (ROOT / "kaggle" / "run.py").read_text()
     text = base64.b64encode(packed.getvalue()).decode()
     assert script.count('ARCHIVE = ""') == 1

@@ -77,7 +77,7 @@ def same_file_in_both():
         ("vector_add", [(1000, 256), (1_000_003, 1024)]),
         ("softmax", [(9, 60, 4, 64), (100, 1001, 8, 1024), (64, 1024, 1, 1024)]),
         ("matmul", [(40, 37, 50, 32, 32, 16), (300, 211, 129, 32, 32, 32)]),
-        ("attention", [(20, 50, 40, 16, 64, 32), (300, 100, 64, 16, 128, 32)]),
+        ("attention", [(20, 50, 40, 16, 64, 32), (300, 100, 64, 8, 128, 32)]),
     ):
         for size in sizes:
             for who in ("tiny", "triton"):
@@ -187,7 +187,7 @@ def main():
     results["versions"]["cuda_of_torch"] = torch.version.cuda
     steps = [lambda: __import__("pytest").main(["-q", "--maxfail=40", "tests"], plugins=[Recorder()])]
     if not results["versions"]["triton"].startswith("missing"):
-        steps += [same_file_in_both, lambda: random_kernels_in_both(range(60), 240), timings]
+        steps += [same_file_in_both, lambda: random_kernels_in_both(range(200), 300), timings]
     else:
         print("Triton can't be imported, so the comparison is skipped.")
     for step in steps:

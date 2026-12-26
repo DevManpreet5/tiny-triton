@@ -35,7 +35,7 @@ def test_matmul(sizes, num_warps):
     assert not report.failed, report
 
 
-@pytest.mark.parametrize("sizes", [*ATTENTION, (300, 100, 64, 16, 128, 32)], ids=str)
+@pytest.mark.parametrize("sizes", [*ATTENTION, (300, 100, 64, 8, 128, 32)], ids=str)
 def test_attention(sizes):
     report = triton.check(**example("attention").case(*sizes), gpu=True)
     assert not report.failed, report
