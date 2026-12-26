@@ -17,10 +17,11 @@ dev = ["pytest", "pytest-xdist", "ruff"]
 packages = ["tiny_triton"]
 
 [tool.ruff]
-line-length = 110
+line-length = 120
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "B", "UP"]
+ignore = ["B905"]  # zip without strict
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
