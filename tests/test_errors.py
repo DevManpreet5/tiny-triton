@@ -52,6 +52,7 @@ CASES = {
     "y = tl.where(x, 1.0, 0.0)": "must be a comparison",
     "y = (x > 0) + 1": "does not work on i1",
     "return x": "can't return a value",
+    "if N > 3:\n        return\n    y = 1": "return early",
     "a, b = 1, 2": "Assign one name at a time",
     "for i in range(3):\n        y = i\n    z = y": "first set inside a loop",
     "total = 0\n    for i in range(3):\n        total += tl.sum(x)": "`total` starts the loop as i32",

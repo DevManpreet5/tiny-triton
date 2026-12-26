@@ -131,7 +131,7 @@ def test_threads_at_different_barriers():
 def test_two_programs_write_the_same_cell():
     out = Value("*i32", (), "out", "out")
     program = reg()
-    store = Op("st", [out, program, None], None, 3, dict(type="i32", space="global", offset=0))
+    store = Op("st", [out, program, None], None, 3, dict(type="i32", space="global", offset=0, root="out"))
     body = [Op("ctaid", [], program, 1, {"axis": 0}), store]
     memory = Memory({"out": np.zeros(4, np.int32)}, {"out"})
     result = run(body, threads=1, params=[out], memory=memory, grid=(3, 1, 1))
@@ -143,8 +143,8 @@ def test_two_programs_write_the_same_cell():
 def test_guards_see_writes_and_reads_outside():
     memory = Memory({"x": floats(4), "y": floats(4)})
     out = Value("*f32", (), "x", "x")
-    body = [Op("st", [out, 1.0, None], None, 3, dict(type="f32", space="global", offset=16)),
-            Op("ld", [out, None, None], reg("f32"), 2, dict(space="global", offset=-4))]  # fmt: skip
+    body = [Op("st", [out, 1.0, None], None, 3, dict(type="f32", space="global", offset=16, root="x")),
+            Op("ld", [out, None, None], reg("f32"), 2, dict(space="global", offset=-4, root="x"))]  # fmt: skip
     run(body, threads=1, params=[out], memory=memory)
     assert memory.damaged_guards() == [("x", 4, 1)]
     assert {(line, what) for line, what, _ in memory.outside} == {(3, "writes"), (2, "reads")}
@@ -153,7 +153,7 @@ def test_guards_see_writes_and_reads_outside():
 def test_a_write_past_every_guard_is_seen_too():
     memory = Memory({"x": floats(4)})
     out = Value("*f32", (), "x", "x")
-    store = Op("st", [out, 1.0, None], None, 3, dict(type="f32", space="global", offset=1 << 30))
+    store = Op("st", [out, 1.0, None], None, 3, dict(type="f32", space="global", offset=1 << 30, root="x"))
     run([store], threads=1, params=[out], memory=memory)
     assert not memory.damaged_guards()
     assert memory.outside

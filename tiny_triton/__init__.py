@@ -36,7 +36,7 @@ class Compiled:
         self.block = Frontend(kernel.tree, kernel.source, kernel.function.__globals__, kinds).function
         self.thread = lower(self.block, num_warps)
         roots = {k: {op.args[0].root for op in self.block.ops() if op.kind == k} for k in ("load", "store")}
-        self.outputs = roots["store"] - roots["load"]  # only written, never read
+        self.stored, self.outputs = roots["store"], roots["store"] - roots["load"]  # outputs are never read
         self.loaded = {}  # CUDA context -> the function on the GPU
 
 
@@ -76,7 +76,7 @@ class Kernel:
         return kinds, arrays, scalars
 
     def compile(self, kinds, num_warps=4):
-        key = tuple(kinds.items()), num_warps
+        key = repr(kinds), num_warps  # as text, because 1, 1.0 and True are equal in Python
         if key not in self.cache:
             self.cache[key] = Compiled(self, kinds, num_warps)
         return self.cache[key]
@@ -88,8 +88,8 @@ class Kernel:
             if all(isinstance(a, np.ndarray) for a in arrays.values()):
                 memory = Memory(arrays)
                 run_gpu(compiled, memory, scalars, axes)
-                for name, array in arrays.items():
-                    array[...] = memory.array(name)
+                for name in compiled.stored:
+                    arrays[name][...] = memory.array(name)
                 return
             stream = None
             for name, tensor in arrays.items():
@@ -101,22 +101,20 @@ class Kernel:
         return launch
 
 
-def jit(function):
-    """Mark a function as a kernel."""
-    return Kernel(function)
+jit = Kernel
 
 
 def three_axes(grid):
-    grid = grid if isinstance(grid, tuple) else (grid,)
+    grid = tuple(grid) if isinstance(grid, (tuple, list)) else (grid,)
     return grid + (1,) * (3 - len(grid))
 
 
 def close(actual, wanted):
     """Which cells agree. exp(x) as 2^(x * log2(e)) can be off by 8.3e-6 at the far end of its range: the exponent
-    goes up to 127 and carries a relative error of up to 2^-23.4. So the limit is 1e-5. Sums that cancel out get
-    1e-6 of the largest value on top."""
+    goes up to 127 and carries a relative error of up to 2^-23.4. So the limit is 1e-5. Sums that cancel out get a
+    bit on top: 1e-6 of the largest value, but never more than 4e-6 of a typical one."""
     finite = np.abs(wanted[np.isfinite(wanted)])
-    slack = 1e-6 * float(finite.max()) if finite.size and wanted.dtype == np.float32 else 0
+    slack = min(1e-6 * finite.max(), 4e-6 * np.median(finite)) if finite.size and wanted.dtype == np.float32 else 0
     return np.isclose(actual, wanted, rtol=1e-5 if wanted.dtype == np.float32 else 0, atol=slack, equal_nan=True)
 
 
@@ -137,8 +135,7 @@ class Report:
         return f"thread {thread:<2} {what:<7}  {self.source.name}:{line:<4} {text}"
 
     def __str__(self):
-        text = self.messages or ["PASS  output right, guard areas untouched" + self.also]
-        return "\n".join(text + self.notes)
+        return "\n".join((self.messages or ["PASS  output right, guard areas untouched" + self.also]) + self.notes)
 
 
 def compare(report, memory, wanted, outputs, who):

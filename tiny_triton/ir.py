@@ -27,8 +27,7 @@ class Source:
         self.lines, self.first = lines, first
 
     def text(self, line):
-        index = line - self.first
-        return self.lines[index].strip() if 0 <= index < len(self.lines) else ""
+        return dict(enumerate(self.lines, self.first)).get(line, "").strip()
 
 
 @dataclass(eq=False)

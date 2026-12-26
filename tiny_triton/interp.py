@@ -31,45 +31,44 @@ class Memory:
     def __init__(self, arrays, outputs=()):
         self.arrays, self.start, position = arrays, {}, GUARD
         for name, array in arrays.items():
-            self.start[name] = position
-            position += array.size + GUARD
+            twice = [n for n in self.start if arrays[n] is array]  # the same array under two names
+            self.start[name] = self.start[twice[0]] if twice else position
+            position += 0 if twice else array.size + GUARD
         self.cells = np.full(position, GUARD_VALUE, np.uint32)
         self.views = {"f32": self.cells.view(np.float32), "i32": self.cells.view(np.int32)}
-        self.inside = np.zeros(position, bool)
         self.outside = Counter()  # (line, "reads" or "writes", array) -> how many cells
-        for name, array in arrays.items():
-            cells, kind = slice(self.start[name], self.start[name] + array.size), kind_of(array)
-            self.views[kind][cells] = MARKER[kind] if name in outputs else array.reshape(-1)
-            self.inside[cells] = True
+        for name in sorted(arrays, key=lambda n: n not in outputs):
+            array, kind = arrays[name], kind_of(arrays[name])
+            self.views[kind][self.place(name)] = MARKER[kind] if name in outputs else array.reshape(-1)
+
+    def place(self, name):
+        return slice(self.start[name], self.start[name] + self.arrays[name].size)
 
     def addresses(self):
         """The address in bytes that a kernel gets for each array."""
         return {name: start * 4 for name, start in self.start.items()}
 
     def array(self, name):
-        like, start = self.arrays[name], self.start[name]
-        return self.views[kind_of(like)][start : start + like.size].reshape(like.shape).copy()
+        like = self.arrays[name]
+        return self.views[kind_of(like)][self.place(name)].reshape(like.shape).copy()
 
     def damaged_guards(self):
         """(array, position of the first changed cell, counted from the start of the array, number of cells)"""
-        found = []
-        for name, array in self.arrays.items():
-            start, end = self.start[name], self.start[name] + array.size
-            for low, high in ((start - GUARD, start), (end, end + GUARD)):
-                changed = np.flatnonzero(self.cells[low:high] != GUARD_VALUE)
-                # A guard between two arrays counts for the closer one.
-                near = changed[changed >= GUARD // 2] if low < start else changed[changed < GUARD // 2]
-                if len(near):
-                    found.append((name, int(near[0]) + low - start, len(near)))
-        return found
+        changed, found = self.cells != GUARD_VALUE, {}
+        for name in self.arrays:
+            changed[self.place(name)] = False
+        for cell in np.flatnonzero(changed).tolist():  # it counts for the closest array
+            name = min(self.start, key=lambda n: max(self.place(n).start - cell, cell - self.place(n).stop))
+            found.setdefault(name, []).append(cell - self.start[name])
+        return [(name, cells[0], len(cells)) for name, cells in found.items()]
 
     def reach(self, cells, line, what, root):
-        """Which of these cells exist at all. Remembers the ones that are not inside an array."""
-        exists = (cells >= 0) & (cells < len(self.cells))
-        good = exists & self.inside[np.where(exists, cells, 0)]
-        if not good.all():
-            self.outside[line, what, root] += int((~good).sum())
-        return exists
+        """Which of these cells exist at all. Remembers the ones that are not inside their own array."""
+        place = self.place(root)
+        good = (cells >= place.start) & (cells < place.stop)
+        if not np.all(good):
+            self.outside[line, what, root] += int(np.sum(~np.asarray(good)))
+        return (cells >= 0) & (cells < len(self.cells))
 
 
 # How numpy does each op that works element by element. `max` and `min` ignore NaN, like tl.maximum and PTX.
@@ -200,7 +199,7 @@ PYTHON = {
     "eq": "{0} == {1}", "ne": "{0} != {1}", "tid": "tid", "smem": "0", "ctaid": "program[{axis}]",
 }  # fmt: skip
 # Python computes these with more bits than the GPU, so the result has to be rounded.
-ROUNDED = {"add", "sub", "mul", "div", "neg", "exp", "log", "sqrt", "fma", "cast"}
+ROUNDED = {"add", "sub", "mul", "div", "neg", "abs", "exp", "log", "sqrt", "fma", "cast"}
 
 
 def to_python(function):
@@ -211,7 +210,7 @@ def to_python(function):
     def name(x):
         if isinstance(x, Value):
             return names.setdefault(x, f"r{len(names)}")
-        return "NAN" if x != x else repr(x)
+        return "NAN" if x != x else repr(f32(x) if isinstance(x, float) else x)
 
     def write(body, tab):
         for op in body:
@@ -227,6 +226,7 @@ def to_python(function):
                 lines.append(f"{tab}yield 'barrier {op.attrs['id']}'")
             elif op.kind in ("ld", "st"):
                 where = f"{op.attrs['space']}(tid, {args[0]} + {op.attrs['offset']}, {op.line}"
+                where += f", {op.attrs['root']!r}" if op.attrs["space"] == "global" else ""
                 if op.kind == "ld":
                     on, call, off = args[1], f"{out} = run.load_{where}, {op.out.dtype!r})", f"{out} = {args[2]}"
                 else:
@@ -301,22 +301,20 @@ class ThreadRun:
         self.log.append((("shared", address), thread, "writes", line, value, self.time))
         self.shared[address] = value
 
-    def global_cell(self, thread, address, line, what, value):
+    def global_cell(self, thread, address, line, what, value, root):
         cell = address // 4
-        exists = 0 <= cell < len(self.memory.cells)
-        if not exists or not self.memory.inside[cell]:
-            self.memory.outside[line, what, ""] += 1
+        exists = self.memory.reach(cell, line, what, root)
         self.log.append((("global", address), thread, what, line, value, self.time))
         seen = self.written if what == "writes" else self.read
         seen.setdefault(address, {})[self.program] = thread, what, line, value
         return cell if exists else None
 
-    def load_global(self, thread, address, line, dtype):
-        cell = self.global_cell(thread, address, line, "reads", None)
+    def load_global(self, thread, address, line, root, dtype):
+        cell = self.global_cell(thread, address, line, "reads", None, root)
         return UNDEFINED[dtype] if cell is None else self.memory.views[dtype].item(cell)
 
-    def store_global(self, thread, address, line, value, dtype):
-        cell = self.global_cell(thread, address, line, "writes", value)
+    def store_global(self, thread, address, line, root, value, dtype):
+        cell = self.global_cell(thread, address, line, "writes", value, root)
         if cell is not None:
             self.memory.views[dtype][cell] = value
 
@@ -351,8 +349,8 @@ class ThreadRun:
     def compare_programs(self):
         """Two programs have no barrier between them at all, so they must never touch the same output cell."""
         for address, writers in self.written.items():
-            (program, (thread, what, line, value)), *others = writers.items()
-            write = ("global", address), thread, what, line, value, 0
-            others += [(p, e) for p, e in self.read.get(address, {}).items() if p != program]
-            for other, entry in others:
-                self.report(write, (("global", address), *entry, 0), (program, other))
+            everyone, cell = [*writers.items(), *self.read.get(address, {}).items()], ("global", address)
+            for program, write in list(writers.items())[:2]:  # any access is from another program than one of the two
+                for other, entry in everyone:
+                    if other != program:
+                        self.report((cell, *write, 0), (cell, *entry, 0), (program, other))

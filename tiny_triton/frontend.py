@@ -7,6 +7,7 @@ so `if` on a constexpr picks one branch and leaves no trace in the IR.
 
 import ast
 import operator
+from functools import partialmethod
 
 import numpy as np
 
@@ -43,7 +44,7 @@ def assigned_names(body):
 class Frontend:
     def __init__(self, tree, source, module_names, arguments):
         """arguments: name -> a type such as "*f32" or "i32", or ("const", value) for a constexpr."""
-        self.source, self.globals = source, module_names
+        self.source, self.globals, self.last = source, module_names, tree.body[-1]
         self.env, self.line, params = {}, tree.lineno, []
         for name, kind in arguments.items():
             if isinstance(kind, tuple):
@@ -62,7 +63,13 @@ class Frontend:
         if wrong:
             self.fail(message)
 
+    def must_fit(self, numbers):
+        for x in numbers:
+            wrong = type(x) is int and not -(2**31) <= x < 2**31 or type(x) is float and 3.4028235e38 < abs(x) < np.inf
+            self.fail_if(wrong, f"{x} does not fit in 32 bits.")
+
     def emit(self, kind, args, dtype=None, shape=(), root="", **attrs):
+        self.must_fit(args)
         out = Value(dtype, tuple(shape), root=root) if dtype else None
         self.body.append(Op(kind, list(args), out, self.line, attrs))
         return out
@@ -76,26 +83,23 @@ class Frontend:
             self.fail_if(method is None, f"`{type(node).__name__.lower()}` is not supported inside a kernel.")
             method(node)
 
+    def do_Expr(self, node):
+        self.expr(node.value)
+
     def do_Pass(self, node):
         pass
 
-    def do_Expr(self, node):
-        if not isinstance(node.value, ast.Constant):  # a docstring
-            self.expr(node.value)
-
     def do_Return(self, node):
-        if node.value is not None or self.body is not self.function.body:
-            self.fail("A kernel can't return a value or return early. Write results with tl.store.")
+        self.fail_if(node.value or node is not self.last, "A kernel can't return a value or return early.")
 
     def do_Assign(self, node):
-        if len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name):
-            self.fail("Only `name = value` works here. Assign one name at a time.")
+        wrong = len(node.targets) != 1 or not isinstance(node.targets[0], ast.Name)
+        self.fail_if(wrong, "Only `name = value` works here. Assign one name at a time.")
         self.assign(node.targets[0].id, self.expr(node.value))
 
     def do_AugAssign(self, node):
         self.fail_if(not isinstance(node.target, ast.Name), "Only `name += value` works here.")
-        name = node.target.id
-        self.assign(name, self.binary(type(node.op), self.lookup(name), self.expr(node.value)))
+        self.assign(node.target.id, self.expr(ast.BinOp(node.target, node.op, node.value)))
 
     def assign(self, name, value):
         if isinstance(value, Value) and not value.name:
@@ -115,10 +119,11 @@ class Frontend:
             self.fail("Only a plain `for name in range(start, end, step)` without `else` is supported.")
         bounds = [self.expr(a) for a in call.args]
         low, high, step = ([0, *bounds, 1] if len(bounds) == 1 else [*bounds, 1])[:3]
-        for bound in (low, high, step):
-            if not (type(bound) is int or isinstance(bound, Value) and (bound.dtype, bound.shape) == ("i32", ())):
-                self.fail("The limits of range must be int scalars.")
+        for x in (low, high):
+            wrong = isinstance(x, float) or type_of(x) != "i32" or getattr(x, "shape", ())
+            self.fail_if(wrong, "The limits of range must be int scalars.")
         self.fail_if(type(step) is not int or step <= 0, "The step of range must be a positive constexpr.")
+        self.must_fit((low, high))
         # A name that exists before the loop and is written inside it is carried from round to round.
         names = [n for n in assigned_names(node.body) if n in self.env and n != node.target.id]
         inits = [self.as_value(self.env[n], n) for n in names]
@@ -128,7 +133,7 @@ class Frontend:
         self.env.update(zip(names, phis))
         self.env[node.target.id] = index
         self.statements(node.body)
-        self.line, yields = line, [self.as_value(self.env[n], n) for n in names]
+        self.line, yields = line, [self.as_value(self.env.get(n), n) for n in names]
         for name, phi, new in zip(names, phis, yields):
             if (phi.dtype, phi.shape, phi.root) != (new.dtype, new.shape, new.root):
                 self.fail(
@@ -160,9 +165,7 @@ class Frontend:
     on_List = on_Tuple
 
     def on_Name(self, node):
-        return self.lookup(node.id)
-
-    def lookup(self, name):
+        name = node.id
         if name in self.env:
             return self.env[name]
         value = self.globals.get(name)
@@ -190,9 +193,11 @@ class Frontend:
         return self.binary(type(node.op), self.expr(node.left), self.expr(node.right))
 
     def on_BoolOp(self, node):
-        values = [self.expr(v) for v in node.values]
-        self.fail_if(any(isinstance(v, Value) for v in values), "`and` and `or` don't work on tiles. Write (a) & (b).")
-        return all(values) if isinstance(node.op, ast.And) else any(values)
+        for value in map(self.expr, node.values):  # like Python: stops early and returns the operand
+            self.fail_if(isinstance(value, Value), "`and` and `or` don't work on tiles. Write (a) & (b).")
+            if bool(value) is isinstance(node.op, ast.Or):
+                break
+        return value
 
     def on_Compare(self, node):
         kind = type(node.ops[0])
@@ -213,7 +218,7 @@ class Frontend:
         if not all(f or n for f, n in zip(full, new)) or sum(full) != len(x.shape) or not x.shape:
             self.fail("Only [:, None] and [None, :] work on tiles, to add an axis.")
         sizes = iter(x.shape)
-        return self.expand(x, tuple(1 if n else next(sizes) for n in new))
+        return self.expand(x, tuple(1 if n else next(sizes) for n in new)) if any(new) else x
 
     def on_Call(self, node):
         if isinstance(node.func, ast.Name) and node.func.id in NUMBERS and node.func.id not in self.env:
@@ -249,6 +254,7 @@ class Frontend:
 
     def cast(self, x, dtype):
         if not isinstance(x, Value):
+            self.fail_if(not isinstance(x, (int, float)), f"{x!r} is not a number.")
             return float(x) if dtype == "f32" else x
         if x.dtype == dtype:
             return x
@@ -316,7 +322,7 @@ class Frontend:
         return self.emit(name, [x], x.dtype, x.shape)
 
     def tl_program_id(self, axis):
-        self.fail_if(axis not in (0, 1, 2), "The axis of tl.program_id must be 0, 1 or 2.")
+        self.fail_if(type(axis) is not int or axis not in (0, 1, 2), "The axis of tl.program_id must be 0, 1 or 2.")
         return self.emit("program_id", [], "i32", axis=axis)
 
     def tl_arange(self, start, end):
@@ -363,8 +369,7 @@ class Frontend:
         a, b, dtype, shape = self.match(x, y)
         return self.emit(kind, [a, b], dtype, shape)
 
-    def tl_minimum(self, x, y):
-        return self.tl_maximum(x, y, "min")
+    tl_minimum = partialmethod(tl_maximum, kind="min")
 
     def tl_where(self, condition, x, y):
         self.fail_if(type_of(condition) != "i1", "The condition must be a comparison, for example x > 0.")
@@ -373,19 +378,16 @@ class Frontend:
         args = [self.broadcast(v, shape) for v in (condition, x, y)]
         return self.emit("select", args, dtype, shape)
 
-    def reduce(self, how, x, axis):
-        if not isinstance(x, Value) or not x.shape or x.dtype not in ("f32", "i32"):
-            self.fail("A reduction needs a tile of floats or ints.")
+    def reduce(self, how, input, axis):
+        x, wrong = input, not getattr(input, "shape", ()) or input.dtype not in ("f32", "i32")
+        self.fail_if(wrong, "A reduction needs a tile of floats or ints.")
         axis = axis + len(x.shape) if isinstance(axis, int) and axis < 0 else axis
         self.fail_if(axis not in (None, *range(len(x.shape))), f"The shape is {x.shape}, so there is no axis {axis}.")
         shape = () if axis is None else x.shape[:axis] + x.shape[axis + 1 :]
         return self.emit("reduce", [x], x.dtype, shape, how=how, axis=axis)
 
-    def tl_sum(self, input, axis):
-        return self.reduce("add", input, axis)
-
-    def tl_max(self, input, axis):
-        return self.reduce("max", input, axis)
+    tl_sum = partialmethod(reduce, "add")
+    tl_max = partialmethod(reduce, "max")
 
     def tl_dot(self, input, other):
         shapes = [getattr(x, "shape", ()) for x in (input, other)]

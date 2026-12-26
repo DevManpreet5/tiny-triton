@@ -83,7 +83,8 @@ def build(pingpong, rounding):
     def load_x(line, tile):
         at = b.op("add", line, [b.op("mul", line, [tile, THREADS], "i32"), t], "i32")
         there = b.op("lt", line, [at, n], "i1", type="i32")
-        return b.op("ld", line, [b.op("add", line, [x_ptr, at], "*f32"), there, 0.0], "f32", space="global", offset=0)
+        address = b.op("add", line, [x_ptr, at], "*f32")
+        return b.op("ld", line, [address, there, 0.0], "f32", space="global", offset=0, root="x_ptr")
 
     def share(line, value, offset):
         b.op("st", line, [mine, value, None], type="f32", space="shared", offset=offset)
@@ -118,7 +119,8 @@ def build(pingpong, rounding):
     total = b.loop(LOOP, rounds, [0.0], one_round)[0]
     if pingpong:
         only((1, 0), LOOP)
-    b.op("st", STORE, [b.op("add", STORE, [y_ptr, t], "*f32"), total, None], type="f32", space="global", offset=0)
+    out = b.op("add", STORE, [y_ptr, t], "*f32")
+    b.op("st", STORE, [out, total, None], type="f32", space="global", offset=0, root="y_ptr")
     attrs = dict(threads=THREADS, shared=2 * SCALES, barriers=1)
     return Function("pingpong", [x_ptr, y_ptr, n, rounds], SOURCE, b.body, attrs)
 

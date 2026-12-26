@@ -12,10 +12,12 @@ Barriers are not placed by hand. `access` knows what was touched since the last 
 """
 
 from dataclasses import dataclass
+from math import prod as elements
 
 from .ir import SIZE, CompileError, Function, Op, Value
 
-MAX_THREADS, MAX_SHARED = 1024, 48 * 1024
+MAX_SHARED = 48 * 1024
+UNROLL = 8  # steps of a dot in one round of its loop. On a T4 this was up to twice as fast as 1.
 UNDEFINED = {"f32": float("nan"), "i32": -889275714}  # what a masked load without `other=` gives
 RECOMPUTE = {
     "arange", "full", "expand", "broadcast", "cast", "add", "sub", "mul", "div", "min", "max", "and", "neg", "abs",
@@ -40,10 +42,6 @@ class Index:
 
     def __mul__(self, factor):
         return Index(self.const * factor, tuple((r, f * factor) for r, f in self.terms))
-
-
-def elements(shape):
-    return shape[0] * elements(shape[1:]) if shape else 1
 
 
 def lower(block, num_warps):
@@ -299,7 +297,8 @@ class Lower:
             on = self.both(self.read(mask, index, active), active)
             default = UNDEFINED[op.out.dtype] if other is None else self.read(other, index, active)
             args = [self.read(pointer, index, active), on, None if on is None else default]
-            registers.append(self.emit("ld", args, op.out.dtype, op.out.name, space="global", offset=0))
+            attrs = dict(space="global", offset=0, root=pointer.root)
+            registers.append(self.emit("ld", args, op.out.dtype, op.out.name, **attrs))
         self.slots[op.out] = registers
 
     def do_store(self, op):
@@ -308,7 +307,7 @@ class Lower:
         for index in self.positions(pointer.shape):
             on = self.both(self.read(mask, index, active), active)
             args = [self.read(pointer, index, active), self.read(value, index, active), on]
-            self.emit("st", args, type=pointer.dtype[1:], space="global", offset=0)
+            self.emit("st", args, type=pointer.dtype[1:], space="global", offset=0, root=pointer.root)
 
     def do_reduce(self, op):
         """Each thread first reduces what it owns. If a result still needs several threads, their partial results go
@@ -353,11 +352,13 @@ class Lower:
         mine, active, n = self.positions(op.out.shape), self.active(op.out.shape), op.out.name
 
         def body(k, totals):
-            k = Index(0, ((k, 1),))
-            pairs = [(self.read(a, (row, k), active), self.read(b, (k, column), active)) for row, column in mine]
-            return [self.emit("fma", [x, y, total], "f32", n) for (x, y), total in zip(pairs, totals)]
+            steps = [Index(i, ((k, 1),)) for i in range(UNROLL)]  # all reads first, so that they overlap
+            pairs = [[(self.read(a, (r, i), active), self.read(b, (i, c), active)) for r, c in mine] for i in steps]
+            for step in pairs:
+                totals = [self.emit("fma", [x, y, total], "f32", n) for (x, y), total in zip(step, totals)]
+            return totals
 
-        self.slots[op.out] = self.loop(0, a.shape[1], 1, [0.0] * len(mine), [op.out] * len(mine), body)
+        self.slots[op.out] = self.loop(0, a.shape[1], UNROLL, [0.0] * len(mine), [op.out] * len(mine), body)
 
     def do_for(self, op):
         phis, inits, like = op.attrs["phis"], [], []  # one entry for each slot of each phi
