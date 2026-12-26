@@ -126,21 +126,18 @@ def random_kernels_in_both(seeds, seconds):
     save()
 
 
-def median_time(launch, repeats=100):
+def warm_up(seconds=2):
+    """An idle T4 runs at a low clock. Whoever is measured first would look slow, so keep it busy for a while."""
     import torch
 
-    launch()
-    torch.cuda.synchronize()
-    seconds = []
-    for _ in range(repeats):
-        start = time.perf_counter()
-        launch()
+    x, start = torch.randn(2048, 2048, device="cuda"), time.time()
+    while time.time() - start < seconds:
+        x @ x
         torch.cuda.synchronize()
-        seconds.append(time.perf_counter() - start)
-    return statistics.median(seconds), min(seconds), max(seconds)
 
 
-def timings():
+def timings(rounds=10, launches=10):
+    """Both take turns, so that a change of the clock hits both."""
     import torch
 
     for name, sizes in (
@@ -149,23 +146,28 @@ def timings():
         ("softmax", (4096, 1024, 4, 1024)),
         ("matmul", (1024, 1024, 1024, 32, 32, 32)),
         ("matmul", (1024, 1024, 1024, 64, 64, 16)),
-        ("attention", (4096, 128, 64, 16, 128, 32)),
+        ("attention", (4096, 128, 64, 8, 128, 32)),
     ):
-        for who in ("tiny", "triton"):
-            entry = dict(kernel=name, sizes=sizes, who=who)
-            results["times"].append(entry)
-            try:
-                case = load(f"{HOME}/examples/{name}.py", who == "triton").case(*sizes)
-                args = on_gpu(case["args"])
-                start = time.perf_counter()
-                case["kernel"][case["grid"]](**args)
+        ready, seconds = {}, {"tiny": [], "triton": []}
+        for who in seconds:
+            case = load(f"{HOME}/examples/{name}.py", who == "triton").case(*sizes)
+            ready[who] = case["kernel"][case["grid"]], on_gpu(case["args"])
+            ready[who][0](**ready[who][1])  # the first call compiles
+        warm_up()
+        for _ in range(rounds):
+            for who, (launch, args) in ready.items():
+                launch(**args)
                 torch.cuda.synchronize()
-                entry["first_call_ms"] = (time.perf_counter() - start) * 1000
-                middle, low, high = median_time(lambda k=case["kernel"], g=case["grid"], a=args: k[g](**a))
-                entry.update(median_ms=middle * 1000, min_ms=low * 1000, max_ms=high * 1000, repeats=100)
-            except Exception:
-                entry["error"] = traceback.format_exc()[-2000:]
-            save()
+                for _ in range(launches):
+                    start = time.perf_counter()
+                    launch(**args)
+                    torch.cuda.synchronize()
+                    seconds[who].append(time.perf_counter() - start)
+        for who, all_times in seconds.items():
+            low, middle, high = (1000 * f(all_times) for f in (min, statistics.median, max))
+            entry = dict(kernel=name, sizes=sizes, who=who, median_ms=middle, min_ms=low, max_ms=high)
+            results["times"].append(entry | {"launches": len(all_times)})
+        save()
 
 
 def main():
