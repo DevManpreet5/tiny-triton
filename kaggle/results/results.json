@@ -1,0 +1,3182 @@
+{
+ "versions": {
+  "gpu": [
+   "Tesla T4, 580.178.04",
+   "Tesla T4, 580.178.04"
+  ],
+  "python": "3.13.16",
+  "numpy": "2.1.3",
+  "torch": "2.11.0+cu130",
+  "triton": "3.6.0",
+  "pytest": "8.4.2",
+  "cuda_of_torch": "13.0"
+ },
+ "tests": [
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.sigmoid(x)]",
+   "outcome": "passed",
+   "seconds": 0.0019
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x.sum()]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.arange(0, 100)]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.arange(0, n)]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.zeros((3, 4), tl.float32)]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.arange(0, SIZE)]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = unknown + 1]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[if n > 3:\\n        pass]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[while n > 3:\\n        pass]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x // 2]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x + tl.arange(0, 32)]",
+   "outcome": "passed",
+   "seconds": 0.002
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.exp(offs)]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x & x]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x and x]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = 0 < x < 1]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x[0]]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x_ptr - 1]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = x_ptr + x]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[tl.store(x, x)]",
+   "outcome": "passed",
+   "seconds": 0.0018
+  },
+  {
+   "name": "tests/test_errors.py::test_message[tl.store(x_ptr, x)]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[tl.store(i_ptr + offs, x)]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[tl.store(x_ptr + offs, x, mask=x)]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.load(x_ptr + offs, other=0.0)]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.load(x_ptr + offs, cache='wb')]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.load()]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.sum(x, axis=1)]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.sum(x > 0)]",
+   "outcome": "passed",
+   "seconds": 0.0021
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.dot(x, x)]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.dot(x[:, None], x[None, :])]",
+   "outcome": "passed",
+   "seconds": 0.0019
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = tl.where(x, 1.0, 0.0)]",
+   "outcome": "passed",
+   "seconds": 0.0017
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = (x > 0) + 1]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[return x]",
+   "outcome": "passed",
+   "seconds": 0.0013
+  },
+  {
+   "name": "tests/test_errors.py::test_message[a, b = 1, 2]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[for i in range(3):\\n        y = i\\n    z = y]",
+   "outcome": "passed",
+   "seconds": 0.002
+  },
+  {
+   "name": "tests/test_errors.py::test_message[total = 0\\n    for i in range(3):\\n        total += tl.sum(x)]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[for i in range(0, n, n):\\n        pass]",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[for i in range(0, N, 0):\\n        pass]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[for i in x:\\n        pass]",
+   "outcome": "passed",
+   "seconds": 0.0015
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = 1 / 0]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = N + 'a']",
+   "outcome": "passed",
+   "seconds": 0.0016
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = max(n, 3)]",
+   "outcome": "passed",
+   "seconds": 0.0013
+  },
+  {
+   "name": "tests/test_errors.py::test_message[import os]",
+   "outcome": "passed",
+   "seconds": 0.0018
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = [i for i in range(3)]]",
+   "outcome": "passed",
+   "seconds": 0.0014
+  },
+  {
+   "name": "tests/test_errors.py::test_message[y = triton.cdiv(n, 2)]",
+   "outcome": "passed",
+   "seconds": 0.0013
+  },
+  {
+   "name": "tests/test_errors.py::test_arguments",
+   "outcome": "passed",
+   "seconds": 0.0039
+  },
+  {
+   "name": "tests/test_errors.py::test_too_much_shared_memory_names_the_tiles",
+   "outcome": "passed",
+   "seconds": 0.0638
+  },
+  {
+   "name": "tests/test_errors.py::test_tl_functions_outside_of_a_kernel",
+   "outcome": "passed",
+   "seconds": 0.0002
+  },
+  {
+   "name": "tests/test_errors.py::test_running_without_a_gpu",
+   "outcome": "skipped",
+   "seconds": 0.0004,
+   "message": "('/tmp/tiny-triton/tests/test_errors.py', 128, 'Skipped: there is a GPU here')"
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[1-(1, 1, 1, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0249
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[1-(3, 37, 2, 64)]",
+   "outcome": "passed",
+   "seconds": 0.02
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[1-(4, 128, 4, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0291
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[1-(5, 200, 4, 256)]",
+   "outcome": "passed",
+   "seconds": 0.065
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[1-(9, 30, 8, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0274
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[1-(3, 1000, 1, 1024)]",
+   "outcome": "passed",
+   "seconds": 0.0821
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[4-(1, 1, 1, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0438
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[4-(3, 37, 2, 64)]",
+   "outcome": "passed",
+   "seconds": 0.0691
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[4-(4, 128, 4, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0752
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[4-(5, 200, 4, 256)]",
+   "outcome": "passed",
+   "seconds": 0.1519
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[4-(9, 30, 8, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0463
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax[4-(3, 1000, 1, 1024)]",
+   "outcome": "passed",
+   "seconds": 0.165
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul[(1, 1, 1, 16, 16, 16)]",
+   "outcome": "passed",
+   "seconds": 0.0303
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul[(37, 41, 23, 16, 32, 16)]",
+   "outcome": "passed",
+   "seconds": 0.4765
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul[(32, 32, 32, 32, 32, 32)]",
+   "outcome": "passed",
+   "seconds": 0.1177
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul[(33, 70, 65, 32, 64, 32)]",
+   "outcome": "passed",
+   "seconds": 2.1566
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul_with_other_warps[1]",
+   "outcome": "passed",
+   "seconds": 0.1135
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul_with_other_warps[2]",
+   "outcome": "passed",
+   "seconds": 0.1252
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul_with_other_warps[8]",
+   "outcome": "passed",
+   "seconds": 0.2282
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul_with_other_warps[32]",
+   "outcome": "passed",
+   "seconds": 0.7873
+  },
+  {
+   "name": "tests/test_examples.py::test_matmul_of_whole_numbers_is_exact",
+   "outcome": "passed",
+   "seconds": 0.1544
+  },
+  {
+   "name": "tests/test_examples.py::test_softmax_of_large_numbers_does_not_overflow",
+   "outcome": "passed",
+   "seconds": 0.0406
+  },
+  {
+   "name": "tests/test_examples.py::test_a_run_does_not_change_the_arrays_of_the_caller",
+   "outcome": "passed",
+   "seconds": 0.0384
+  },
+  {
+   "name": "tests/test_examples.py::test_outputs_start_with_a_marker",
+   "outcome": "passed",
+   "seconds": 0.0002
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[0]",
+   "outcome": "passed",
+   "seconds": 0.0921
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[1]",
+   "outcome": "passed",
+   "seconds": 0.0567
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[2]",
+   "outcome": "passed",
+   "seconds": 0.1011
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[3]",
+   "outcome": "passed",
+   "seconds": 0.0516
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[4]",
+   "outcome": "passed",
+   "seconds": 0.0441
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[5]",
+   "outcome": "passed",
+   "seconds": 0.1232
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[6]",
+   "outcome": "passed",
+   "seconds": 0.0703
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[7]",
+   "outcome": "passed",
+   "seconds": 0.1304
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[8]",
+   "outcome": "passed",
+   "seconds": 0.1084
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[9]",
+   "outcome": "passed",
+   "seconds": 0.3462
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[10]",
+   "outcome": "passed",
+   "seconds": 0.0842
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[11]",
+   "outcome": "passed",
+   "seconds": 0.1541
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[12]",
+   "outcome": "passed",
+   "seconds": 0.0429
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[13]",
+   "outcome": "passed",
+   "seconds": 0.0351
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[14]",
+   "outcome": "passed",
+   "seconds": 0.0707
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[15]",
+   "outcome": "passed",
+   "seconds": 0.17
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[16]",
+   "outcome": "passed",
+   "seconds": 0.097
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[17]",
+   "outcome": "passed",
+   "seconds": 0.1558
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[18]",
+   "outcome": "passed",
+   "seconds": 0.0393
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[19]",
+   "outcome": "passed",
+   "seconds": 0.1031
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[20]",
+   "outcome": "passed",
+   "seconds": 0.3529
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[21]",
+   "outcome": "passed",
+   "seconds": 0.2524
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[22]",
+   "outcome": "passed",
+   "seconds": 0.105
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[23]",
+   "outcome": "passed",
+   "seconds": 0.1624
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[24]",
+   "outcome": "passed",
+   "seconds": 0.263
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[25]",
+   "outcome": "passed",
+   "seconds": 0.1248
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[26]",
+   "outcome": "passed",
+   "seconds": 0.2869
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[27]",
+   "outcome": "passed",
+   "seconds": 0.1962
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[28]",
+   "outcome": "passed",
+   "seconds": 0.1088
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[29]",
+   "outcome": "passed",
+   "seconds": 0.1116
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[30]",
+   "outcome": "passed",
+   "seconds": 0.0394
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[31]",
+   "outcome": "passed",
+   "seconds": 0.0548
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[32]",
+   "outcome": "passed",
+   "seconds": 0.034
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[33]",
+   "outcome": "passed",
+   "seconds": 0.3141
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[34]",
+   "outcome": "passed",
+   "seconds": 0.0983
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[35]",
+   "outcome": "passed",
+   "seconds": 0.1392
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[36]",
+   "outcome": "passed",
+   "seconds": 0.0694
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[37]",
+   "outcome": "passed",
+   "seconds": 0.1977
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[38]",
+   "outcome": "passed",
+   "seconds": 0.2214
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[39]",
+   "outcome": "passed",
+   "seconds": 0.0786
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[40]",
+   "outcome": "passed",
+   "seconds": 0.1737
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[41]",
+   "outcome": "passed",
+   "seconds": 0.1761
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[42]",
+   "outcome": "passed",
+   "seconds": 0.0449
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[43]",
+   "outcome": "passed",
+   "seconds": 0.3247
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[44]",
+   "outcome": "passed",
+   "seconds": 0.1948
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[45]",
+   "outcome": "passed",
+   "seconds": 0.1424
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[46]",
+   "outcome": "passed",
+   "seconds": 0.0566
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[47]",
+   "outcome": "passed",
+   "seconds": 0.1291
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[48]",
+   "outcome": "passed",
+   "seconds": 0.0471
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[49]",
+   "outcome": "passed",
+   "seconds": 0.1428
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[50]",
+   "outcome": "passed",
+   "seconds": 0.1985
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[51]",
+   "outcome": "passed",
+   "seconds": 0.0803
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[52]",
+   "outcome": "passed",
+   "seconds": 0.0906
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[53]",
+   "outcome": "passed",
+   "seconds": 0.097
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[54]",
+   "outcome": "passed",
+   "seconds": 0.2372
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[55]",
+   "outcome": "passed",
+   "seconds": 0.0393
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[56]",
+   "outcome": "passed",
+   "seconds": 0.1085
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[57]",
+   "outcome": "passed",
+   "seconds": 0.1338
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[58]",
+   "outcome": "passed",
+   "seconds": 0.1441
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[59]",
+   "outcome": "passed",
+   "seconds": 0.1997
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[60]",
+   "outcome": "passed",
+   "seconds": 0.0389
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[61]",
+   "outcome": "passed",
+   "seconds": 0.0349
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[62]",
+   "outcome": "passed",
+   "seconds": 0.1093
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[63]",
+   "outcome": "passed",
+   "seconds": 0.0689
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[64]",
+   "outcome": "passed",
+   "seconds": 0.1148
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[65]",
+   "outcome": "passed",
+   "seconds": 0.5531
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[66]",
+   "outcome": "passed",
+   "seconds": 0.0373
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[67]",
+   "outcome": "passed",
+   "seconds": 0.0615
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[68]",
+   "outcome": "passed",
+   "seconds": 0.2999
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[69]",
+   "outcome": "passed",
+   "seconds": 0.0949
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[70]",
+   "outcome": "passed",
+   "seconds": 0.1377
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[71]",
+   "outcome": "passed",
+   "seconds": 0.1759
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[72]",
+   "outcome": "passed",
+   "seconds": 0.0907
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[73]",
+   "outcome": "passed",
+   "seconds": 0.3117
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[74]",
+   "outcome": "passed",
+   "seconds": 0.0417
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[75]",
+   "outcome": "passed",
+   "seconds": 0.1009
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[76]",
+   "outcome": "passed",
+   "seconds": 0.1182
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[77]",
+   "outcome": "passed",
+   "seconds": 0.0379
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[78]",
+   "outcome": "passed",
+   "seconds": 0.0297
+  },
+  {
+   "name": "tests/test_fuzz.py::test_random_kernel[79]",
+   "outcome": "passed",
+   "seconds": 0.0359
+  },
+  {
+   "name": "tests/test_gpu.py::test_vector_add[1]",
+   "outcome": "passed",
+   "seconds": 0.3607
+  },
+  {
+   "name": "tests/test_gpu.py::test_vector_add[37]",
+   "outcome": "passed",
+   "seconds": 0.0059
+  },
+  {
+   "name": "tests/test_gpu.py::test_vector_add[1000]",
+   "outcome": "passed",
+   "seconds": 0.004
+  },
+  {
+   "name": "tests/test_gpu.py::test_vector_add[1023]",
+   "outcome": "passed",
+   "seconds": 0.0041
+  },
+  {
+   "name": "tests/test_gpu.py::test_vector_add[1024]",
+   "outcome": "passed",
+   "seconds": 0.0039
+  },
+  {
+   "name": "tests/test_gpu.py::test_vector_add[1000003]",
+   "outcome": "passed",
+   "seconds": 0.3011
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[1-(1, 1, 1, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0481
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[1-(3, 37, 2, 64)]",
+   "outcome": "passed",
+   "seconds": 0.039
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[1-(4, 128, 4, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0697
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[1-(5, 200, 4, 256)]",
+   "outcome": "passed",
+   "seconds": 0.1209
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[1-(9, 30, 8, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0496
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[1-(3, 1000, 1, 1024)]",
+   "outcome": "passed",
+   "seconds": 0.118
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[1-(100, 1001, 4, 1024)]",
+   "outcome": "passed",
+   "seconds": 0.7779
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[4-(1, 1, 1, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0713
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[4-(3, 37, 2, 64)]",
+   "outcome": "passed",
+   "seconds": 0.043
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[4-(4, 128, 4, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0874
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[4-(5, 200, 4, 256)]",
+   "outcome": "passed",
+   "seconds": 0.1028
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[4-(9, 30, 8, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0361
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[4-(3, 1000, 1, 1024)]",
+   "outcome": "passed",
+   "seconds": 0.0906
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[4-(100, 1001, 4, 1024)]",
+   "outcome": "passed",
+   "seconds": 0.2213
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[32-(1, 1, 1, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0742
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[32-(3, 37, 2, 64)]",
+   "outcome": "passed",
+   "seconds": 0.0436
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[32-(4, 128, 4, 128)]",
+   "outcome": "passed",
+   "seconds": 0.0763
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[32-(5, 200, 4, 256)]",
+   "outcome": "passed",
+   "seconds": 0.161
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[32-(9, 30, 8, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0315
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[32-(3, 1000, 1, 1024)]",
+   "outcome": "passed",
+   "seconds": 1.0981
+  },
+  {
+   "name": "tests/test_gpu.py::test_softmax[32-(100, 1001, 4, 1024)]",
+   "outcome": "passed",
+   "seconds": 0.0474
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[1-(1, 1, 1, 16, 16, 16)]",
+   "outcome": "passed",
+   "seconds": 0.0419
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[1-(37, 41, 23, 16, 32, 16)]",
+   "outcome": "passed",
+   "seconds": 0.0674
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[1-(32, 32, 32, 32, 32, 32)]",
+   "outcome": "passed",
+   "seconds": 0.2334
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[1-(33, 70, 65, 32, 64, 32)]",
+   "outcome": "passed",
+   "seconds": 0.4384
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[1-(300, 211, 129, 32, 32, 32)]",
+   "outcome": "passed",
+   "seconds": 0.2006
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[4-(1, 1, 1, 16, 16, 16)]",
+   "outcome": "passed",
+   "seconds": 0.0216
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[4-(37, 41, 23, 16, 32, 16)]",
+   "outcome": "passed",
+   "seconds": 0.0312
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[4-(32, 32, 32, 32, 32, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0359
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[4-(33, 70, 65, 32, 64, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0579
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[4-(300, 211, 129, 32, 32, 32)]",
+   "outcome": "passed",
+   "seconds": 0.1848
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[8-(1, 1, 1, 16, 16, 16)]",
+   "outcome": "passed",
+   "seconds": 0.0183
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[8-(37, 41, 23, 16, 32, 16)]",
+   "outcome": "passed",
+   "seconds": 0.0249
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[8-(32, 32, 32, 32, 32, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0343
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[8-(33, 70, 65, 32, 64, 32)]",
+   "outcome": "passed",
+   "seconds": 0.0412
+  },
+  {
+   "name": "tests/test_gpu.py::test_matmul[8-(300, 211, 129, 32, 32, 32)]",
+   "outcome": "passed",
+   "seconds": 0.1861
+  },
+  {
+   "name": "tests/test_gpu.py::test_plus_minus_times_divide_and_sqrt_give_the_same_bits_as_the_interpreters",
+   "outcome": "passed",
+   "seconds": 0.0259
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[0]",
+   "outcome": "passed",
+   "seconds": 0.0635
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[1]",
+   "outcome": "passed",
+   "seconds": 0.038
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[2]",
+   "outcome": "passed",
+   "seconds": 0.0378
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[3]",
+   "outcome": "passed",
+   "seconds": 0.0377
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[4]",
+   "outcome": "passed",
+   "seconds": 0.0371
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[5]",
+   "outcome": "passed",
+   "seconds": 0.0371
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[6]",
+   "outcome": "passed",
+   "seconds": 0.052
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[7]",
+   "outcome": "passed",
+   "seconds": 0.0653
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[8]",
+   "outcome": "passed",
+   "seconds": 0.0673
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[9]",
+   "outcome": "passed",
+   "seconds": 0.1395
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[10]",
+   "outcome": "passed",
+   "seconds": 0.0647
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[11]",
+   "outcome": "passed",
+   "seconds": 0.0614
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[12]",
+   "outcome": "passed",
+   "seconds": 0.0337
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[13]",
+   "outcome": "passed",
+   "seconds": 0.0306
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[14]",
+   "outcome": "passed",
+   "seconds": 0.045
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[15]",
+   "outcome": "passed",
+   "seconds": 0.0979
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[16]",
+   "outcome": "passed",
+   "seconds": 0.0689
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[17]",
+   "outcome": "passed",
+   "seconds": 0.0551
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[18]",
+   "outcome": "passed",
+   "seconds": 0.1945
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[19]",
+   "outcome": "passed",
+   "seconds": 0.0533
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[20]",
+   "outcome": "passed",
+   "seconds": 0.0403
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[21]",
+   "outcome": "passed",
+   "seconds": 0.1807
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[22]",
+   "outcome": "passed",
+   "seconds": 0.076
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[23]",
+   "outcome": "passed",
+   "seconds": 0.0486
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[24]",
+   "outcome": "passed",
+   "seconds": 0.0734
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[25]",
+   "outcome": "passed",
+   "seconds": 0.0533
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[26]",
+   "outcome": "passed",
+   "seconds": 0.0817
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[27]",
+   "outcome": "passed",
+   "seconds": 0.1197
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[28]",
+   "outcome": "passed",
+   "seconds": 0.0607
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[29]",
+   "outcome": "passed",
+   "seconds": 0.0398
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[30]",
+   "outcome": "passed",
+   "seconds": 0.0355
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[31]",
+   "outcome": "passed",
+   "seconds": 0.0417
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[32]",
+   "outcome": "passed",
+   "seconds": 0.0321
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[33]",
+   "outcome": "passed",
+   "seconds": 0.0982
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[34]",
+   "outcome": "passed",
+   "seconds": 0.0573
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[35]",
+   "outcome": "passed",
+   "seconds": 0.0755
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[36]",
+   "outcome": "passed",
+   "seconds": 0.0565
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[37]",
+   "outcome": "passed",
+   "seconds": 0.095
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[38]",
+   "outcome": "passed",
+   "seconds": 0.0827
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[39]",
+   "outcome": "passed",
+   "seconds": 0.0529
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[40]",
+   "outcome": "passed",
+   "seconds": 0.0616
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[41]",
+   "outcome": "passed",
+   "seconds": 0.068
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[42]",
+   "outcome": "passed",
+   "seconds": 0.0402
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[43]",
+   "outcome": "passed",
+   "seconds": 0.0747
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[44]",
+   "outcome": "passed",
+   "seconds": 0.0708
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[45]",
+   "outcome": "passed",
+   "seconds": 0.094
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[46]",
+   "outcome": "passed",
+   "seconds": 0.0578
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[47]",
+   "outcome": "passed",
+   "seconds": 0.0676
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[48]",
+   "outcome": "passed",
+   "seconds": 0.0451
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[49]",
+   "outcome": "passed",
+   "seconds": 0.0745
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[50]",
+   "outcome": "passed",
+   "seconds": 0.0404
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[51]",
+   "outcome": "passed",
+   "seconds": 0.0767
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[52]",
+   "outcome": "passed",
+   "seconds": 0.0386
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[53]",
+   "outcome": "passed",
+   "seconds": 0.0579
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[54]",
+   "outcome": "passed",
+   "seconds": 0.072
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[55]",
+   "outcome": "passed",
+   "seconds": 0.0364
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[56]",
+   "outcome": "passed",
+   "seconds": 0.0518
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[57]",
+   "outcome": "passed",
+   "seconds": 0.1046
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[58]",
+   "outcome": "passed",
+   "seconds": 0.1082
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[59]",
+   "outcome": "passed",
+   "seconds": 0.0763
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[60]",
+   "outcome": "passed",
+   "seconds": 0.0352
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[61]",
+   "outcome": "passed",
+   "seconds": 0.031
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[62]",
+   "outcome": "passed",
+   "seconds": 0.0401
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[63]",
+   "outcome": "passed",
+   "seconds": 0.0608
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[64]",
+   "outcome": "passed",
+   "seconds": 0.0681
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[65]",
+   "outcome": "passed",
+   "seconds": 0.0504
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[66]",
+   "outcome": "passed",
+   "seconds": 0.0353
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[67]",
+   "outcome": "passed",
+   "seconds": 0.0509
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[68]",
+   "outcome": "passed",
+   "seconds": 0.1466
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[69]",
+   "outcome": "passed",
+   "seconds": 0.0719
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[70]",
+   "outcome": "passed",
+   "seconds": 0.0589
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[71]",
+   "outcome": "passed",
+   "seconds": 0.0707
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[72]",
+   "outcome": "passed",
+   "seconds": 0.0862
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[73]",
+   "outcome": "passed",
+   "seconds": 0.092
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[74]",
+   "outcome": "passed",
+   "seconds": 0.035
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[75]",
+   "outcome": "passed",
+   "seconds": 0.0821
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[76]",
+   "outcome": "passed",
+   "seconds": 0.0652
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[77]",
+   "outcome": "passed",
+   "seconds": 0.0319
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[78]",
+   "outcome": "passed",
+   "seconds": 0.0323
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[79]",
+   "outcome": "passed",
+   "seconds": 0.0373
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[80]",
+   "outcome": "passed",
+   "seconds": 0.0654
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[81]",
+   "outcome": "passed",
+   "seconds": 0.0457
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[82]",
+   "outcome": "passed",
+   "seconds": 0.0514
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[83]",
+   "outcome": "passed",
+   "seconds": 0.0452
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[84]",
+   "outcome": "passed",
+   "seconds": 0.0813
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[85]",
+   "outcome": "passed",
+   "seconds": 0.0294
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[86]",
+   "outcome": "passed",
+   "seconds": 0.0272
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[87]",
+   "outcome": "passed",
+   "seconds": 0.0461
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[88]",
+   "outcome": "passed",
+   "seconds": 0.0294
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[89]",
+   "outcome": "passed",
+   "seconds": 0.0312
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[90]",
+   "outcome": "passed",
+   "seconds": 0.0518
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[91]",
+   "outcome": "passed",
+   "seconds": 0.035
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[92]",
+   "outcome": "passed",
+   "seconds": 0.0263
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[93]",
+   "outcome": "passed",
+   "seconds": 0.0976
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[94]",
+   "outcome": "passed",
+   "seconds": 0.063
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[95]",
+   "outcome": "passed",
+   "seconds": 0.0555
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[96]",
+   "outcome": "passed",
+   "seconds": 0.0383
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[97]",
+   "outcome": "passed",
+   "seconds": 0.0522
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[98]",
+   "outcome": "passed",
+   "seconds": 0.0325
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[99]",
+   "outcome": "passed",
+   "seconds": 0.1251
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[100]",
+   "outcome": "passed",
+   "seconds": 0.0385
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[101]",
+   "outcome": "passed",
+   "seconds": 0.0398
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[102]",
+   "outcome": "passed",
+   "seconds": 0.1463
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[103]",
+   "outcome": "passed",
+   "seconds": 0.1121
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[104]",
+   "outcome": "passed",
+   "seconds": 0.0393
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[105]",
+   "outcome": "passed",
+   "seconds": 0.0705
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[106]",
+   "outcome": "passed",
+   "seconds": 0.0731
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[107]",
+   "outcome": "passed",
+   "seconds": 0.0891
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[108]",
+   "outcome": "passed",
+   "seconds": 0.0567
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[109]",
+   "outcome": "passed",
+   "seconds": 0.0507
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[110]",
+   "outcome": "passed",
+   "seconds": 0.0664
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[111]",
+   "outcome": "passed",
+   "seconds": 0.0705
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[112]",
+   "outcome": "passed",
+   "seconds": 0.0939
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[113]",
+   "outcome": "passed",
+   "seconds": 0.058
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[114]",
+   "outcome": "passed",
+   "seconds": 0.058
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[115]",
+   "outcome": "passed",
+   "seconds": 0.035
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[116]",
+   "outcome": "passed",
+   "seconds": 0.0672
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[117]",
+   "outcome": "passed",
+   "seconds": 0.0477
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[118]",
+   "outcome": "passed",
+   "seconds": 0.0774
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[119]",
+   "outcome": "passed",
+   "seconds": 0.0298
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[120]",
+   "outcome": "passed",
+   "seconds": 0.0341
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[121]",
+   "outcome": "passed",
+   "seconds": 0.0477
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[122]",
+   "outcome": "passed",
+   "seconds": 0.0805
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[123]",
+   "outcome": "passed",
+   "seconds": 0.1075
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[124]",
+   "outcome": "passed",
+   "seconds": 0.038
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[125]",
+   "outcome": "passed",
+   "seconds": 0.0565
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[126]",
+   "outcome": "passed",
+   "seconds": 0.0375
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[127]",
+   "outcome": "passed",
+   "seconds": 0.0422
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[128]",
+   "outcome": "passed",
+   "seconds": 0.0363
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[129]",
+   "outcome": "passed",
+   "seconds": 0.0325
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[130]",
+   "outcome": "passed",
+   "seconds": 0.0567
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[131]",
+   "outcome": "passed",
+   "seconds": 0.0418
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[132]",
+   "outcome": "passed",
+   "seconds": 0.0854
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[133]",
+   "outcome": "passed",
+   "seconds": 0.0659
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[134]",
+   "outcome": "passed",
+   "seconds": 0.0434
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[135]",
+   "outcome": "passed",
+   "seconds": 0.0664
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[136]",
+   "outcome": "passed",
+   "seconds": 0.0401
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[137]",
+   "outcome": "passed",
+   "seconds": 0.0657
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[138]",
+   "outcome": "passed",
+   "seconds": 0.089
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[139]",
+   "outcome": "passed",
+   "seconds": 0.0341
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[140]",
+   "outcome": "passed",
+   "seconds": 0.0652
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[141]",
+   "outcome": "passed",
+   "seconds": 0.0291
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[142]",
+   "outcome": "passed",
+   "seconds": 0.0585
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[143]",
+   "outcome": "passed",
+   "seconds": 0.0678
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[144]",
+   "outcome": "passed",
+   "seconds": 0.1219
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[145]",
+   "outcome": "passed",
+   "seconds": 0.0738
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[146]",
+   "outcome": "passed",
+   "seconds": 0.0334
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[147]",
+   "outcome": "passed",
+   "seconds": 0.0394
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[148]",
+   "outcome": "passed",
+   "seconds": 0.0672
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[149]",
+   "outcome": "passed",
+   "seconds": 0.0376
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[150]",
+   "outcome": "passed",
+   "seconds": 0.0834
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[151]",
+   "outcome": "passed",
+   "seconds": 0.0893
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[152]",
+   "outcome": "passed",
+   "seconds": 0.0623
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[153]",
+   "outcome": "passed",
+   "seconds": 0.0608
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[154]",
+   "outcome": "passed",
+   "seconds": 0.05
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[155]",
+   "outcome": "passed",
+   "seconds": 0.0979
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[156]",
+   "outcome": "passed",
+   "seconds": 0.118
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[157]",
+   "outcome": "passed",
+   "seconds": 0.0569
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[158]",
+   "outcome": "passed",
+   "seconds": 0.0412
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[159]",
+   "outcome": "passed",
+   "seconds": 0.1021
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[160]",
+   "outcome": "passed",
+   "seconds": 0.0543
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[161]",
+   "outcome": "passed",
+   "seconds": 0.0514
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[162]",
+   "outcome": "passed",
+   "seconds": 0.1018
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[163]",
+   "outcome": "passed",
+   "seconds": 0.0559
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[164]",
+   "outcome": "passed",
+   "seconds": 0.0355
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[165]",
+   "outcome": "passed",
+   "seconds": 0.0372
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[166]",
+   "outcome": "passed",
+   "seconds": 0.0715
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[167]",
+   "outcome": "passed",
+   "seconds": 0.0395
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[168]",
+   "outcome": "passed",
+   "seconds": 0.1202
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[169]",
+   "outcome": "passed",
+   "seconds": 0.0713
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[170]",
+   "outcome": "passed",
+   "seconds": 0.0584
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[171]",
+   "outcome": "passed",
+   "seconds": 0.0243
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[172]",
+   "outcome": "passed",
+   "seconds": 0.0331
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[173]",
+   "outcome": "passed",
+   "seconds": 0.0569
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[174]",
+   "outcome": "passed",
+   "seconds": 0.0905
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[175]",
+   "outcome": "passed",
+   "seconds": 0.0333
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[176]",
+   "outcome": "passed",
+   "seconds": 0.0303
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[177]",
+   "outcome": "passed",
+   "seconds": 0.0353
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[178]",
+   "outcome": "passed",
+   "seconds": 0.0365
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[179]",
+   "outcome": "passed",
+   "seconds": 0.0513
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[180]",
+   "outcome": "passed",
+   "seconds": 0.0724
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[181]",
+   "outcome": "passed",
+   "seconds": 0.0398
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[182]",
+   "outcome": "passed",
+   "seconds": 0.0386
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[183]",
+   "outcome": "passed",
+   "seconds": 0.0292
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[184]",
+   "outcome": "passed",
+   "seconds": 0.0744
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[185]",
+   "outcome": "passed",
+   "seconds": 0.0627
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[186]",
+   "outcome": "passed",
+   "seconds": 0.0423
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[187]",
+   "outcome": "passed",
+   "seconds": 0.0496
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[188]",
+   "outcome": "passed",
+   "seconds": 0.0545
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[189]",
+   "outcome": "passed",
+   "seconds": 0.041
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[190]",
+   "outcome": "passed",
+   "seconds": 0.0626
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[191]",
+   "outcome": "passed",
+   "seconds": 0.0502
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[192]",
+   "outcome": "passed",
+   "seconds": 0.0396
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[193]",
+   "outcome": "passed",
+   "seconds": 0.0613
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[194]",
+   "outcome": "passed",
+   "seconds": 0.0664
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[195]",
+   "outcome": "passed",
+   "seconds": 0.0378
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[196]",
+   "outcome": "passed",
+   "seconds": 0.2481
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[197]",
+   "outcome": "passed",
+   "seconds": 0.101
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[198]",
+   "outcome": "passed",
+   "seconds": 0.0324
+  },
+  {
+   "name": "tests/test_gpu.py::test_random_kernel[199]",
+   "outcome": "passed",
+   "seconds": 0.0853
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[add: no mask on the store]",
+   "outcome": "passed",
+   "seconds": 0.0122
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[add: no mask on a load]",
+   "outcome": "passed",
+   "seconds": 0.012
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[add: mask is off by one]",
+   "outcome": "passed",
+   "seconds": 0.0119
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[add: mask lets one too many through]",
+   "outcome": "passed",
+   "seconds": 0.0135
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[add: programs overlap]",
+   "outcome": "passed",
+   "seconds": 0.012
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[softmax: programs overlap]",
+   "outcome": "passed",
+   "seconds": 0.0488
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[softmax: no mask on the load]",
+   "outcome": "passed",
+   "seconds": 0.0482
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[softmax: no `other`]",
+   "outcome": "passed",
+   "seconds": 0.0468
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[matmul: loop stops one tile early]",
+   "outcome": "passed",
+   "seconds": 0.0476
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[matmul: loop starts one tile late]",
+   "outcome": "passed",
+   "seconds": 0.2377
+  },
+  {
+   "name": "tests/test_gpu.py::test_planted_bug_is_caught[matmul: no mask on the store]",
+   "outcome": "passed",
+   "seconds": 0.042
+  },
+  {
+   "name": "tests/test_gpu.py::test_dropped_barrier_still_runs[softmax-0]",
+   "outcome": "passed",
+   "seconds": 0.1557,
+   "wrong_of_50": 0
+  },
+  {
+   "name": "tests/test_gpu.py::test_dropped_barrier_still_runs[softmax-1]",
+   "outcome": "passed",
+   "seconds": 0.1558,
+   "wrong_of_50": 0
+  },
+  {
+   "name": "tests/test_gpu.py::test_dropped_barrier_still_runs[softmax-2]",
+   "outcome": "passed",
+   "seconds": 0.1513,
+   "wrong_of_50": 0
+  },
+  {
+   "name": "tests/test_gpu.py::test_dropped_barrier_still_runs[softmax-3]",
+   "outcome": "passed",
+   "seconds": 0.1546,
+   "wrong_of_50": 0
+  },
+  {
+   "name": "tests/test_gpu.py::test_dropped_barrier_still_runs[matmul-0]",
+   "outcome": "passed",
+   "seconds": 0.4208,
+   "wrong_of_50": 50
+  },
+  {
+   "name": "tests/test_gpu.py::test_dropped_barrier_still_runs[matmul-1]",
+   "outcome": "passed",
+   "seconds": 0.4028,
+   "wrong_of_50": 0
+  },
+  {
+   "name": "tests/test_gpu.py::test_broken_ptx_shows_the_log_and_the_line",
+   "outcome": "passed",
+   "seconds": 0.0069
+  },
+  {
+   "name": "tests/test_gpu.py::test_torch_tensors",
+   "outcome": "passed",
+   "seconds": 0.1234
+  },
+  {
+   "name": "tests/test_gpu.py::test_torch_tensors_on_the_cpu_are_refused",
+   "outcome": "passed",
+   "seconds": 0.0023
+  },
+  {
+   "name": "tests/test_lowering.py::test_a_small_tile_is_read_by_few_threads_first_and_by_all_later",
+   "outcome": "passed",
+   "seconds": 0.0094
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[0-4-16]",
+   "outcome": "passed",
+   "seconds": 0.007
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[0-16-4]",
+   "outcome": "passed",
+   "seconds": 0.0095
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[0-1-64]",
+   "outcome": "passed",
+   "seconds": 0.0042
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[0-64-1]",
+   "outcome": "passed",
+   "seconds": 0.0155
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[0-8-128]",
+   "outcome": "passed",
+   "seconds": 0.0127
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[0-2-256]",
+   "outcome": "passed",
+   "seconds": 0.0076
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[0-128-8]",
+   "outcome": "passed",
+   "seconds": 0.0151
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[1-4-16]",
+   "outcome": "passed",
+   "seconds": 0.0092
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[1-16-4]",
+   "outcome": "passed",
+   "seconds": 0.0063
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[1-1-64]",
+   "outcome": "passed",
+   "seconds": 0.0156
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[1-64-1]",
+   "outcome": "passed",
+   "seconds": 0.0044
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[1-8-128]",
+   "outcome": "passed",
+   "seconds": 0.0475
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[1-2-256]",
+   "outcome": "passed",
+   "seconds": 0.0447
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[1-128-8]",
+   "outcome": "passed",
+   "seconds": 0.0173
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[None-4-16]",
+   "outcome": "passed",
+   "seconds": 0.0284
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[None-16-4]",
+   "outcome": "passed",
+   "seconds": 0.0285
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[None-1-64]",
+   "outcome": "passed",
+   "seconds": 0.0279
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[None-64-1]",
+   "outcome": "passed",
+   "seconds": 0.0292
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[None-8-128]",
+   "outcome": "passed",
+   "seconds": 0.0586
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[None-2-256]",
+   "outcome": "passed",
+   "seconds": 0.0573
+  },
+  {
+   "name": "tests/test_lowering.py::test_reductions_of_every_shape[None-128-8]",
+   "outcome": "passed",
+   "seconds": 0.059
+  },
+  {
+   "name": "tests/test_lowering.py::test_work_on_whole_tiles_needs_no_shared_memory",
+   "outcome": "passed",
+   "seconds": 0.0065
+  },
+  {
+   "name": "tests/test_lowering.py::test_a_mask_can_be_broadcast_from_loaded_values",
+   "outcome": "passed",
+   "seconds": 0.0083
+  },
+  {
+   "name": "tests/test_lowering.py::test_two_values_that_swap_in_a_loop",
+   "outcome": "passed",
+   "seconds": 0.0046
+  },
+  {
+   "name": "tests/test_lowering.py::test_a_loop_that_never_runs",
+   "outcome": "passed",
+   "seconds": 0.0239
+  },
+  {
+   "name": "tests/test_lowering.py::test_the_barrier_at_the_end_of_a_loop_is_only_there_when_needed",
+   "outcome": "passed",
+   "seconds": 0.973
+  },
+  {
+   "name": "tests/test_lowering.py::test_the_same_kernel_always_gives_the_same_ptx",
+   "outcome": "passed",
+   "seconds": 0.0257
+  },
+  {
+   "name": "tests/test_lowering.py::test_a_masked_load_without_other_is_undefined",
+   "outcome": "passed",
+   "seconds": 0.005
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_an_unbroken_kernel_passes[vector_add]",
+   "outcome": "passed",
+   "seconds": 0.032
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_an_unbroken_kernel_passes[softmax]",
+   "outcome": "passed",
+   "seconds": 0.1172
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_an_unbroken_kernel_passes[matmul]",
+   "outcome": "passed",
+   "seconds": 0.9004
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_the_list_of_barriers_is_complete",
+   "outcome": "passed",
+   "seconds": 0.0116
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_dropped_barrier_is_caught_only_by_the_race_check[softmax-0]",
+   "outcome": "passed",
+   "seconds": 0.06
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_dropped_barrier_is_caught_only_by_the_race_check[softmax-1]",
+   "outcome": "passed",
+   "seconds": 0.0603
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_dropped_barrier_is_caught_only_by_the_race_check[softmax-2]",
+   "outcome": "passed",
+   "seconds": 0.0604
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_dropped_barrier_is_caught_only_by_the_race_check[softmax-3]",
+   "outcome": "passed",
+   "seconds": 0.0611
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_dropped_barrier_is_caught_only_by_the_race_check[matmul-0]",
+   "outcome": "passed",
+   "seconds": 0.6294
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_dropped_barrier_is_caught_only_by_the_race_check[matmul-1]",
+   "outcome": "passed",
+   "seconds": 0.738
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[add: no mask on the store]",
+   "outcome": "passed",
+   "seconds": 0.0113
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[add: no mask on a load]",
+   "outcome": "passed",
+   "seconds": 0.0116
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[add: mask is off by one]",
+   "outcome": "passed",
+   "seconds": 0.011
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[add: mask lets one too many through]",
+   "outcome": "passed",
+   "seconds": 0.0114
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[add: 1 GiB past the end]",
+   "outcome": "passed",
+   "seconds": 0.0112
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[add: programs overlap]",
+   "outcome": "passed",
+   "seconds": 0.0107
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[softmax: programs overlap]",
+   "outcome": "passed",
+   "seconds": 0.0631
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[softmax: no mask on the load]",
+   "outcome": "passed",
+   "seconds": 0.0648
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[softmax: no `other`]",
+   "outcome": "passed",
+   "seconds": 0.0617
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[matmul: loop stops one tile early]",
+   "outcome": "passed",
+   "seconds": 0.2945
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[matmul: loop starts one tile late]",
+   "outcome": "passed",
+   "seconds": 0.2916
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_planted_bug_is_caught[matmul: no mask on the store]",
+   "outcome": "passed",
+   "seconds": 0.5506
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_overlapping_programs_are_a_race_when_the_values_differ",
+   "outcome": "passed",
+   "seconds": 0.0111
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_overlap_with_the_same_values_is_only_a_note",
+   "outcome": "passed",
+   "seconds": 0.112
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_stopping_early_is_invisible_when_the_last_tile_is_not_needed",
+   "outcome": "passed",
+   "seconds": 0.1693
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_dropping_a_barrier_that_does_not_exist",
+   "outcome": "passed",
+   "seconds": 0.004
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_a_kernel_that_writes_nothing",
+   "outcome": "passed",
+   "seconds": 0.0093
+  },
+  {
+   "name": "tests/test_planted_bugs.py::test_wrong_output_by_a_little",
+   "outcome": "passed",
+   "seconds": 0.0106
+  },
+  {
+   "name": "tests/test_races.py::test_missing_barrier_is_a_race_with_both_lines",
+   "outcome": "passed",
+   "seconds": 0.0005
+  },
+  {
+   "name": "tests/test_races.py::test_the_barrier_fixes_it",
+   "outcome": "passed",
+   "seconds": 0.0005
+  },
+  {
+   "name": "tests/test_races.py::test_the_order_of_the_threads_does_not_matter_for_the_verdict",
+   "outcome": "passed",
+   "seconds": 0.0026
+  },
+  {
+   "name": "tests/test_races.py::test_one_thread_may_do_what_it_wants_in_its_own_cell",
+   "outcome": "passed",
+   "seconds": 0.0005
+  },
+  {
+   "name": "tests/test_races.py::test_two_threads_may_read_the_same_cell",
+   "outcome": "passed",
+   "seconds": 0.0004
+  },
+  {
+   "name": "tests/test_races.py::test_same_value_twice_is_harmless_and_different_values_are_not",
+   "outcome": "passed",
+   "seconds": 0.0006
+  },
+  {
+   "name": "tests/test_races.py::test_nan_written_twice_is_the_same_value",
+   "outcome": "passed",
+   "seconds": 0.0004
+  },
+  {
+   "name": "tests/test_races.py::test_write_after_read",
+   "outcome": "passed",
+   "seconds": 0.0006
+  },
+  {
+   "name": "tests/test_races.py::test_an_access_that_is_switched_off_does_not_count",
+   "outcome": "passed",
+   "seconds": 0.0005
+  },
+  {
+   "name": "tests/test_races.py::test_loop_reads_race_with_the_writes_of_the_next_round",
+   "outcome": "passed",
+   "seconds": 0.0008
+  },
+  {
+   "name": "tests/test_races.py::test_threads_at_different_barriers",
+   "outcome": "passed",
+   "seconds": 0.0004
+  },
+  {
+   "name": "tests/test_races.py::test_two_programs_write_the_same_cell",
+   "outcome": "passed",
+   "seconds": 0.0004
+  },
+  {
+   "name": "tests/test_races.py::test_guards_see_writes_and_reads_outside",
+   "outcome": "passed",
+   "seconds": 0.0006
+  },
+  {
+   "name": "tests/test_races.py::test_a_write_past_every_guard_is_seen_too",
+   "outcome": "passed",
+   "seconds": 0.0005
+  },
+  {
+   "name": "tests/test_races.py::test_a_report_shows_both_source_lines",
+   "outcome": "passed",
+   "seconds": 0.0002
+  },
+  {
+   "name": "tests/test_setup.py::test_package_stays_small",
+   "outcome": "passed",
+   "seconds": 0.1363
+  },
+  {
+   "name": "tests/test_vector_add.py::test_block_ir_matches_numpy[1]",
+   "outcome": "passed",
+   "seconds": 0.0031
+  },
+  {
+   "name": "tests/test_vector_add.py::test_block_ir_matches_numpy[37]",
+   "outcome": "passed",
+   "seconds": 0.0027
+  },
+  {
+   "name": "tests/test_vector_add.py::test_block_ir_matches_numpy[1000]",
+   "outcome": "passed",
+   "seconds": 0.003
+  },
+  {
+   "name": "tests/test_vector_add.py::test_block_ir_matches_numpy[1023]",
+   "outcome": "passed",
+   "seconds": 0.0035
+  },
+  {
+   "name": "tests/test_vector_add.py::test_block_ir_matches_numpy[1024]",
+   "outcome": "passed",
+   "seconds": 0.0027
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[1-1]",
+   "outcome": "passed",
+   "seconds": 0.0091
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[1-37]",
+   "outcome": "passed",
+   "seconds": 0.0097
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[1-1000]",
+   "outcome": "passed",
+   "seconds": 0.0273
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[1-1023]",
+   "outcome": "passed",
+   "seconds": 0.0263
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[1-1024]",
+   "outcome": "passed",
+   "seconds": 0.0259
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[4-1]",
+   "outcome": "passed",
+   "seconds": 0.0052
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[4-37]",
+   "outcome": "passed",
+   "seconds": 0.0062
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[4-1000]",
+   "outcome": "passed",
+   "seconds": 0.0246
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[4-1023]",
+   "outcome": "passed",
+   "seconds": 0.0239
+  },
+  {
+   "name": "tests/test_vector_add.py::test_thread_ir_gives_the_same_bits[4-1024]",
+   "outcome": "passed",
+   "seconds": 0.0247
+  },
+  {
+   "name": "tests/test_vector_add.py::test_check_passes[37-16]",
+   "outcome": "passed",
+   "seconds": 0.0052
+  },
+  {
+   "name": "tests/test_vector_add.py::test_check_passes[37-64]",
+   "outcome": "passed",
+   "seconds": 0.0039
+  },
+  {
+   "name": "tests/test_vector_add.py::test_check_passes[1000-1024]",
+   "outcome": "passed",
+   "seconds": 0.019
+  }
+ ],
+ "same_file": [
+  {
+   "kernel": "vector_add",
+   "sizes": [
+    1000,
+    256
+   ],
+   "who": "tiny",
+   "largest_error": 0.0,
+   "right": true
+  },
+  {
+   "kernel": "vector_add",
+   "sizes": [
+    1000,
+    256
+   ],
+   "who": "triton",
+   "largest_error": 0.0,
+   "right": true
+  },
+  {
+   "kernel": "vector_add",
+   "sizes": [
+    1000003,
+    1024
+   ],
+   "who": "tiny",
+   "largest_error": 0.0,
+   "right": true
+  },
+  {
+   "kernel": "vector_add",
+   "sizes": [
+    1000003,
+    1024
+   ],
+   "who": "triton",
+   "largest_error": 0.0,
+   "right": true
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    9,
+    60,
+    4,
+    64
+   ],
+   "who": "tiny",
+   "largest_error": 9.550588375706326e-08,
+   "right": true
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    9,
+    60,
+    4,
+    64
+   ],
+   "who": "triton",
+   "largest_error": 7.523702605372051e-08,
+   "right": true
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    100,
+    1001,
+    8,
+    1024
+   ],
+   "who": "tiny",
+   "largest_error": 2.8788108896726783e-07,
+   "right": true
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    100,
+    1001,
+    8,
+    1024
+   ],
+   "who": "triton",
+   "largest_error": 1.5146264831233935e-07,
+   "right": true
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    64,
+    1024,
+    1,
+    1024
+   ],
+   "who": "tiny",
+   "largest_error": 2.1507609260229543e-07,
+   "right": true
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    64,
+    1024,
+    1,
+    1024
+   ],
+   "who": "triton",
+   "largest_error": 1.3712303148505356e-07,
+   "right": true
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    40,
+    37,
+    50,
+    32,
+    32,
+    16
+   ],
+   "who": "tiny",
+   "largest_error": 2.2173446296847032e-06,
+   "right": true
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    40,
+    37,
+    50,
+    32,
+    32,
+    16
+   ],
+   "who": "triton",
+   "largest_error": 6.260793245616014e-06,
+   "right": true
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    300,
+    211,
+    129,
+    32,
+    32,
+    32
+   ],
+   "who": "tiny",
+   "largest_error": 8.519273073659406e-06,
+   "right": true
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    300,
+    211,
+    129,
+    32,
+    32,
+    32
+   ],
+   "who": "triton",
+   "largest_error": 2.6186507547265592e-05,
+   "right": true
+  }
+ ],
+ "random_against_triton": [
+  {
+   "seed": 0,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 1,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 2,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 3,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 4,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 5,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 6,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 7,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 8,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 9,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 10,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 11,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 12,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 13,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 14,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 15,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 16,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 17,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 18,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 19,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 20,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 21,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 22,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 23,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 24,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 25,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 26,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 27,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 28,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 29,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 30,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 31,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 32,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 33,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 34,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 35,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 36,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 37,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 38,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 39,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 40,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 41,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 42,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 43,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 44,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 45,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 46,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 47,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 48,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 49,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 50,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 51,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 52,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 53,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 54,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 55,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 56,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 57,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 58,
+   "same_bits": true,
+   "largest_difference": 0.0
+  },
+  {
+   "seed": 59,
+   "same_bits": true,
+   "largest_difference": 0.0
+  }
+ ],
+ "times": [
+  {
+   "kernel": "vector_add",
+   "sizes": [
+    16777216,
+    1024
+   ],
+   "who": "tiny",
+   "first_call_ms": 3.3661179999739943,
+   "median_ms": 0.9085909999839714,
+   "min_ms": 0.9031089999780306,
+   "max_ms": 0.9815959999741608,
+   "repeats": 100
+  },
+  {
+   "kernel": "vector_add",
+   "sizes": [
+    16777216,
+    1024
+   ],
+   "who": "triton",
+   "first_call_ms": 48.006245000010495,
+   "median_ms": 0.8474285000090731,
+   "min_ms": 0.841421000018272,
+   "max_ms": 0.9169069999757085,
+   "repeats": 100
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    4096,
+    1024,
+    1,
+    1024
+   ],
+   "who": "tiny",
+   "first_call_ms": 6.892717999960496,
+   "median_ms": 0.44312150001246664,
+   "min_ms": 0.4398359999981949,
+   "max_ms": 0.48693799999455223,
+   "repeats": 100
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    4096,
+    1024,
+    1,
+    1024
+   ],
+   "who": "triton",
+   "first_call_ms": 3.6985360000016954,
+   "median_ms": 0.16267050003193617,
+   "min_ms": 0.16044800003101045,
+   "max_ms": 0.1750590000142438,
+   "repeats": 100
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    4096,
+    1024,
+    4,
+    1024
+   ],
+   "who": "tiny",
+   "first_call_ms": 25.882850000016333,
+   "median_ms": 0.2611820000311127,
+   "min_ms": 0.25648999996974453,
+   "max_ms": 0.30924899999718036,
+   "repeats": 100
+  },
+  {
+   "kernel": "softmax",
+   "sizes": [
+    4096,
+    1024,
+    4,
+    1024
+   ],
+   "who": "triton",
+   "first_call_ms": 147.07475599999498,
+   "median_ms": 0.1671189999967737,
+   "min_ms": 0.16375500001686305,
+   "max_ms": 0.2069969999638488,
+   "repeats": 100
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    1024,
+    1024,
+    1024,
+    32,
+    32,
+    32
+   ],
+   "who": "tiny",
+   "first_call_ms": 15.175727999974242,
+   "median_ms": 1.7725054999857548,
+   "min_ms": 1.5963669999905505,
+   "max_ms": 2.3066569999627973,
+   "repeats": 100
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    1024,
+    1024,
+    1024,
+    32,
+    32,
+    32
+   ],
+   "who": "triton",
+   "first_call_ms": 288.6410410000053,
+   "median_ms": 1.2751605000005384,
+   "min_ms": 1.2707879999993565,
+   "max_ms": 1.3382770000021083,
+   "repeats": 100
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    1024,
+    1024,
+    1024,
+    64,
+    64,
+    16
+   ],
+   "who": "tiny",
+   "first_call_ms": 122.29323400003977,
+   "median_ms": 1.6179200000010496,
+   "min_ms": 1.601660999995147,
+   "max_ms": 1.7978019999986827,
+   "repeats": 100
+  },
+  {
+   "kernel": "matmul",
+   "sizes": [
+    1024,
+    1024,
+    1024,
+    64,
+    64,
+    16
+   ],
+   "who": "triton",
+   "first_call_ms": 337.92618399996854,
+   "median_ms": 0.46852250000029017,
+   "min_ms": 0.44201099996143967,
+   "max_ms": 0.628851999977087,
+   "repeats": 100
+  }
+ ],
+ "errors": []
+}
