@@ -4,6 +4,7 @@ All arrays of a run live in one `Memory` with guard areas around them. The GPU r
 """
 
 import ctypes
+import functools
 import itertools
 import math
 import random
@@ -29,11 +30,10 @@ class Memory:
     """Every array of one run in a row, each between two guard areas."""
 
     def __init__(self, arrays, outputs=()):
-        self.arrays, self.start, position = arrays, {}, GUARD
-        for name, array in arrays.items():
-            twice = [n for n in self.start if arrays[n] is array]  # the same array under two names
-            self.start[name] = self.start[twice[0]] if twice else position
-            position += 0 if twice else array.size + GUARD
+        self.arrays, self.start, position, known = arrays, {}, GUARD, {}
+        for name, array in arrays.items():  # one array under two names gets one place
+            self.start[name] = known.setdefault((array.ctypes.data, array.size), position)
+            position = max(position, self.start[name] + array.size + GUARD)
         self.cells = np.full(position, GUARD_VALUE, np.uint32)
         self.views = {"f32": self.cells.view(np.float32), "i32": self.cells.view(np.int32)}
         self.outside = Counter()  # (line, "reads" or "writes", array) -> how many cells
@@ -52,13 +52,16 @@ class Memory:
         like = self.arrays[name]
         return self.views[kind_of(like)][self.place(name)].reshape(like.shape).copy()
 
+    def closest(self, cell):
+        return min(self.start, key=lambda n: max(self.place(n).start - cell, cell - self.place(n).stop + 1))
+
     def damaged_guards(self):
         """(array, position of the first changed cell, counted from the start of the array, number of cells)"""
         changed, found = self.cells != GUARD_VALUE, {}
         for name in self.arrays:
             changed[self.place(name)] = False
-        for cell in np.flatnonzero(changed).tolist():  # it counts for the closest array
-            name = min(self.start, key=lambda n: max(self.place(n).start - cell, cell - self.place(n).stop))
+        for cell in np.flatnonzero(changed).tolist():
+            name = self.closest(cell)
             found.setdefault(name, []).append(cell - self.start[name])
         return [(name, cells[0], len(cells)) for name, cells in found.items()]
 
@@ -73,7 +76,9 @@ class Memory:
 
 # How numpy does each op that works element by element. `max` and `min` ignore NaN, like tl.maximum and PTX.
 ELEMENTWISE = {
-    "add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide, "max": np.fmax, "min": np.fmin,
+    "add": np.add, "sub": np.subtract, "mul": np.multiply, "div": np.divide,
+    "max": lambda a, b: np.where((a == 0) & (b == 0), a + b, np.fmax(a, b)),  # 0.0 is larger than -0.0, as in PTX
+    "min": lambda a, b: np.where((a == 0) & (b == 0), -(-a - b), np.fmin(a, b)),
     "and": np.bitwise_and, "neg": np.negative, "abs": np.abs, "exp": np.exp, "log": np.log, "sqrt": np.sqrt,
     "select": np.where, "lt": np.less, "le": np.less_equal, "gt": np.greater, "ge": np.greater_equal,
     "eq": np.equal, "ne": np.not_equal,
@@ -82,7 +87,8 @@ ELEMENTWISE = {
 
 def numpy_reduce(shape, dtype, attrs, x):
     if attrs["how"] == "max":
-        return np.fmax.reduce(x, axis=attrs["axis"])
+        parts = x.reshape(-1) if attrs["axis"] is None else np.moveaxis(x, attrs["axis"], 0)
+        return functools.reduce(ELEMENTWISE["max"], parts)
     wide = np.float64 if dtype == np.float32 else np.int64  # round only once, to be as exact as possible
     return np.sum(x, axis=attrs["axis"], dtype=wide).astype(dtype)
 
@@ -183,11 +189,11 @@ def log(x):
 
 
 def fmax(a, b):
-    return b if a != a or b > a else a
+    return b if a != a or b > a else a + b if a == b == 0 else a  # 0.0 is larger than -0.0, as in PTX
 
 
 def fmin(a, b):
-    return b if a != a or b < a else a
+    return b if a != a or b < a else -(-a - b) if a == b == 0 else a
 
 
 PYTHON = {

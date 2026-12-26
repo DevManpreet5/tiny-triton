@@ -6,7 +6,7 @@ and if you like num_warps and expected. See examples/.
 """
 
 import argparse
-import importlib.util
+import runpy
 import sys
 
 from . import CompileError, check, explain
@@ -19,11 +19,8 @@ def main():
     parser.add_argument("--drop-barrier", type=int, metavar="N", help="check: leave out barrier N, counted from 0")
     parser.add_argument("--full", action="store_true", help="explain: show every instruction, not only the first few")
     options = parser.parse_args()
-    spec = importlib.util.spec_from_file_location("kernel_file", options.file)
-    module = importlib.util.module_from_spec(spec)
-    spec.loader.exec_module(module)
     try:
-        case = module.case()
+        case = runpy.run_path(options.file)["case"]()
         if options.command == "explain":
             print(explain(case["kernel"], case["args"], case.get("num_warps", 4), None if options.full else 4))
             return 0

@@ -2,7 +2,7 @@
 
 import numpy as np
 import pytest
-from helpers import example, floats
+from helpers import example, floats, run
 from kernels import write_kernel
 from test_examples import ATTENTION, MATMUL, SOFTMAX
 from test_fuzz import arguments, load_kernel
@@ -10,6 +10,7 @@ from test_planted_bugs import BARRIERS, PLANTED, SIZES
 
 import tiny_triton as triton
 from tiny_triton import runtime
+from tiny_triton.interp import MARKER, kind_of
 from tiny_triton.ptx import Ptx
 
 pytestmark = pytest.mark.gpu
@@ -64,19 +65,23 @@ def fuzz(x_ptr, y_ptr):
 @pytest.mark.parametrize("seed", range(200))
 def test_random_kernel(seed, tmp_path):
     kernel = load_kernel(write_kernel(seed), tmp_path)
-    report = triton.check(kernel, (2,), arguments(), num_warps=[1, 2, 4][seed % 3], gpu=True)
+    num_warps, args = [1, 2, 4][seed % 3], arguments()
+    report = triton.check(kernel, (2,), args, num_warps, gpu=True)
     assert not report.failed, f"{write_kernel(seed)}\n{report}"
+    wanted = run(kernel, (2,), args, num_warps)
+    kernel[(2,)](**args, num_warps=num_warps)  # fills the arrays in args
+    for name in ("out_ptr", "iout_ptr"):
+        written = wanted[name] != MARKER[kind_of(args[name])]
+        np.testing.assert_array_equal(args[name][written], wanted[name][written])
 
 
 @pytest.mark.parametrize("bug", [b for b in PLANTED if "1 GiB" not in b])
 def test_planted_bug_is_caught(bug, tmp_path):
-    """The GPU run has no race check. Everything that shows in the output or the guards has to show here too. (Not
-    the write 1 GiB past the end: on a real GPU that can hit somebody else's memory.)"""
+    """The GPU run has no race check. Everything else has to be found here too. (Not the write 1 GiB past the end: on
+    a real GPU that can hit somebody else's memory.)"""
     name, edits, checks = PLANTED[bug]
     report = triton.check(**example(name, tmp_path, edits=edits).case(*SIZES[name]), gpu=True)
-    writes_outside = "store" in bug or "too many" in bug or "guards" not in checks
-    expected = [c for c in checks if c == "output" or c == "guards" and writes_outside]
-    assert report.failed == expected, report
+    assert report.failed == [c for c in checks if c != "races"], report
 
 
 @pytest.mark.parametrize("name,number", BARRIERS)

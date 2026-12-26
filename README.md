@@ -66,7 +66,7 @@ A kernel can run in three ways, and they have to agree: Block IR in numpy, Threa
 
 ## What the check looks for
 
-- **Output.** Compared with numpy. Outputs start with a marker value, so cells that were never written show up.
+- **Output.** Compared with the right answer, if the file gives one, as the examples do. Outputs start with a marker value, so cells that were never written show up. Without a right answer the reference is only the Block IR. That finds compiler bugs, but not a mistake in the kernel.
 - **Guard areas.** 32 KB on both sides of every array. If they change, the kernel wrote outside.
 - **Races.** Two threads, the same address, at least one write, no barrier in between. Two threads that write the same value are only a note. Two programs that touch the same output cell are reported too.
 
@@ -128,7 +128,7 @@ tiny-triton is slower in every row:
 
 Median of 100 launches, 4 warps, float32. The GPU was warmed up first and both took turns. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130, Python 3.13. Times on Kaggle move from session to session. All numbers are in [kaggle/results/results.json](kaggle/results/results.json), and `scripts/table.py` prints both tables from it.
 
-Floats are compared with a relative limit of 1e-5. PTX has no exp instruction, so exp(x) is 2^(x * log2(e)), and that can be off by up to 8.3e-6 at the far end of its range. Sums that cancel out get a little on top.
+Floats are compared with a relative limit of 1e-5. PTX has no exp instruction, so exp(x) is 2^(x * log2(e)), and that can be off by about 4e-6 at the far end of its range. Sums that cancel out get a little on top.
 
 ## What it supports
 
@@ -136,7 +136,11 @@ Floats are compared with a relative limit of 1e-5. PTX has no exp instruction, s
 
 It does not support function calls inside kernels, `if` on runtime values, 16-bit floats, atomics, async copies, tensor cores or more than one GPU. Unsupported code stops with the source line and a sentence on what to do.
 
-The check only finds what happens with the inputs and sizes you run. It is not a proof. One more hole: `tl.max` ignores NaN, so it can hide that a masked load without `other=` gave undefined values.
+Known limits of the check:
+
+- It only finds what happens with the inputs and sizes you run. It is not a proof.
+- A sum whose parts almost cancel out can have more rounding than the limit allows. Then a correct kernel fails.
+- `tl.max` ignores NaN, so it can hide that a masked load without `other=` gave undefined values.
 
 ## Tests
 

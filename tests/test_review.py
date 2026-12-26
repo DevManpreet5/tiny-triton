@@ -5,8 +5,9 @@ import pytest
 from test_fuzz import load_kernel
 
 import tiny_triton as triton
+import tiny_triton.language as tl
 from tiny_triton import runtime
-from tiny_triton.interp import Memory, run_block
+from tiny_triton.interp import PYTHON, Memory, run_block
 
 HEAD = """import tiny_triton as triton
 import tiny_triton.language as tl
@@ -153,3 +154,57 @@ def test_a_launch_only_writes_back_what_was_stored(tmp_path, monkeypatch):
     run[1](out, x)
     np.testing.assert_array_equal(out, zeros() + 1)
     assert runtime.run_gpu is not instead
+
+
+# Found by the second review.
+
+
+def test_a_mostly_empty_output_is_still_compared(tmp_path, monkeypatch):
+    """The cells that nobody writes hold a huge marker, which made the tolerance huge too."""
+    monkeypatch.setitem(PYTHON, "mul", "{0} * {1} + 1")
+    run = kernel("x, out", "o = tl.arange(0, 4)\ntl.store(out + o, tl.load(x + o) * 2)", tmp_path)
+    for n in (4, 9, 1000):
+        assert triton.check(run, 1, dict(x=zeros() + 3, out=zeros(n))).failed == ["output"]
+
+
+@pytest.mark.parametrize("code,x", [
+    ("tl.maximum(-tl.load(x + o), 0.0)", [0, 1, -2, 0]), ("tl.minimum(tl.load(x + o), -0.0)", [0, 1, 2, 0.0]),
+    ("tl.max(tl.load(x + o))", [-0.0, 0, -0.0, 0]),
+])  # fmt: skip
+def test_zero_is_larger_than_minus_zero(code, x, tmp_path):
+    run = kernel("x, out", f"o = tl.arange(0, 4)\ntl.store(out + o, 1.0 / {code})", tmp_path)
+    report = triton.check(run, 1, dict(x=np.array(x, np.float32), out=zeros()))
+    assert not report.failed, report
+
+
+@pytest.mark.parametrize("line", [
+    *(f"for i in range({x}):\n    pass" for x in ("None", "'a'", "(1, 2)", "tl.load", "0, 4, 2**33")),
+    *(f"y = out + {x}" for x in ("None", "(1, 2)", "'a'", "tl.float32")), "tl.store(out, 1, value=2)",
+])  # fmt: skip
+def test_more_compile_errors(line, tmp_path):
+    with pytest.raises(triton.CompileError, match="fuzz.py:"):
+        triton.check(kernel("out", line, tmp_path), 1, dict(out=zeros()))
+
+
+def test_a_view_of_the_whole_array_is_the_same_array(tmp_path):
+    body = "o = tl.arange(0, 4)\nv = tl.load(x + o)\ntl.store(y + 3 + o * -1, v)"
+    x = np.arange(4, dtype=np.float32)
+    assert triton.check(kernel("x, y", body, tmp_path), 1, dict(x=x, y=x[:])).failed == ["races"]
+
+
+def test_a_race_names_the_right_array(tmp_path):
+    x, z = zeros(), zeros()
+    run = kernel("x, z, y", "tl.store(z + tl.arange(0, 4) * 0, tl.arange(0, 4) * 1.0)", tmp_path)
+    assert "in `z`, byte 0" in str(triton.check(run, 1, dict(x=x, z=z, y=x)))
+
+
+def test_a_kernel_inside_a_function():
+    @triton.jit
+    def inner(out):
+        """A docstring
+that starts at the left."""
+        tl.store(out + tl.arange(0, 4), 1.0)
+
+    report = triton.check(inner, 1, dict(out=zeros()), expected=dict(out=zeros() + 1))
+    assert not report.failed, report
+    assert inner.source.text(inner.tree.body[-1].lineno).startswith("tl.store")

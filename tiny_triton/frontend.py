@@ -32,7 +32,7 @@ def power_of_two(n):
 
 def type_of(x):
     """The type of a tile, or the one that a Python number gets next to a tile."""
-    return x.dtype if isinstance(x, Value) else "f32" if isinstance(x, float) else "i32"
+    return getattr(x, "dtype", {float: "f32", int: "i32", bool: "i32"}.get(type(x), "?"))
 
 
 def assigned_names(body):
@@ -113,17 +113,16 @@ class Frontend:
 
     def do_For(self, node):
         call, line = node.iter, node.lineno
-        if not (isinstance(call, ast.Call) and isinstance(call.func, ast.Name) and call.func.id == "range"):
-            self.fail("Only `for name in range(...)` is supported.")
-        if not isinstance(node.target, ast.Name) or node.orelse or call.keywords or len(call.args) not in (1, 2, 3):
-            self.fail("Only a plain `for name in range(start, end, step)` without `else` is supported.")
+        plain = isinstance(call, ast.Call) and ast.unparse(call.func) == "range" and not call.keywords
+        if not plain or not isinstance(node.target, ast.Name) or node.orelse or len(call.args) not in (1, 2, 3):
+            self.fail("Only `for name in range(start, end, step)` without `else` is supported.")
         bounds = [self.expr(a) for a in call.args]
         low, high, step = ([0, *bounds, 1] if len(bounds) == 1 else [*bounds, 1])[:3]
         for x in (low, high):
             wrong = isinstance(x, float) or type_of(x) != "i32" or getattr(x, "shape", ())
             self.fail_if(wrong, "The limits of range must be int scalars.")
         self.fail_if(type(step) is not int or step <= 0, "The step of range must be a positive constexpr.")
-        self.must_fit((low, high))
+        self.must_fit((low, high, step))
         # A name that exists before the loop and is written inside it is carried from round to round.
         names = [n for n in assigned_names(node.body) if n in self.env and n != node.target.id]
         inits = [self.as_value(self.env[n], n) for n in names]
@@ -233,7 +232,7 @@ class Frontend:
         self.fail_if(len(node.args) > len(names), f"tl.{stub.__name__} takes {', '.join(names)}.")
         values.update(zip(names, [self.expr(a) for a in node.args]))
         for keyword in node.keywords:
-            if keyword.arg not in names:
+            if keyword.arg not in names[len(node.args) :]:
                 self.fail(f"tl.{stub.__name__} does not support `{keyword.arg}` here. It takes {', '.join(names)}.")
             values[keyword.arg] = self.expr(keyword.value)
         missing = [n for n in names if n not in values]

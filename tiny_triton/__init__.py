@@ -9,7 +9,6 @@ import copy
 import functools
 import inspect
 import sys
-import textwrap
 
 import numpy as np
 
@@ -47,8 +46,9 @@ class Kernel:
         functools.update_wrapper(self, function)
         lines, first = inspect.getsourcelines(function)
         self.function, self.source, self.cache = function, Source(inspect.getfile(function), lines, first), {}
-        tree = ast.parse(textwrap.dedent("".join(lines)))
-        self.tree = ast.increment_lineno(tree, first - 1).body[0]
+        inside = lines[0][0].isspace()  # a kernel that is defined inside a function or a class
+        tree = ast.parse("if 1:\n" * inside + "".join(lines)).body[0]
+        self.tree = ast.increment_lineno(tree.body[0] if inside else tree, first - 1 - inside)
         self.signature = inspect.signature(function)
 
     def bind(self, args, kwargs):
@@ -110,10 +110,10 @@ def three_axes(grid):
 
 
 def close(actual, wanted):
-    """Which cells agree. exp(x) as 2^(x * log2(e)) can be off by 8.3e-6 at the far end of its range: the exponent
-    goes up to 127 and carries a relative error of up to 2^-23.4. So the limit is 1e-5. Sums that cancel out get a
-    bit on top: 1e-6 of the largest value, but never more than 4e-6 of a typical one."""
-    finite = np.abs(wanted[np.isfinite(wanted)])
+    """Which cells agree. exp(x) as 2^(x * log2(e)) can be off by about 4e-6 at the far end of its range, from
+    rounding an exponent of up to 127. So the limit is 1e-5. Sums that cancel out get a bit on top: 1e-6 of the
+    largest value, but never more than 4e-6 of a typical one. Cells that nobody writes hold a marker and don't count."""
+    finite = np.abs(wanted[np.isfinite(wanted) & (wanted != wanted.dtype.type(MARKER[kind_of(wanted)]))])
     slack = min(1e-6 * finite.max(), 4e-6 * np.median(finite)) if finite.size and wanted.dtype == np.float32 else 0
     return np.isclose(actual, wanted, rtol=1e-5 if wanted.dtype == np.float32 else 0, atol=slack, equal_nan=True)
 
@@ -129,10 +129,9 @@ class Report:
         self.messages.append("\n      ".join([f"{label:<4}  {lines[0]}", *lines[1:]]))
 
     def place(self, access):
-        thread, what, line = access
+        t, what, line = access
         text = self.source.text(line)
-        text = text if len(text) <= 80 else text[:77] + "..."
-        return f"thread {thread:<2} {what:<7}  {self.source.name}:{line:<4} {text}"
+        return f"thread {t:<2} {what:<7}  {self.source.name}:{line:<4} {text if len(text) < 81 else text[:77] + '...'}"
 
     def __str__(self):
         return "\n".join((self.messages or ["PASS  output right, guard areas untouched" + self.also]) + self.notes)
@@ -179,24 +178,24 @@ def check(kernel, grid, args, num_warps=4, expected=None, drop=None, gpu=False):
     memory = Memory(arrays, compiled.outputs)
     if gpu:
         run_gpu(compiled, memory, scalars, grid)
+        memory.outside = reference.outside  # the GPU can't tell us, but the Block IR knows
         compare(report, memory, wanted, compiled.outputs, " on the GPU")
         return report
     run = ThreadRun(compiled.thread, memory, scalars, grid)
     compare(report, memory, wanted, compiled.outputs, "")
     for problem in run.problems:
         report.add("barriers", "FAIL", problem)
-    right = "output" not in report.failed
     for race in run.races.values():
         where = f"{race.space} memory, byte {race.address}"
         if race.space == "global":
-            name = next((n for n, a in reversed(memory.addresses().items()) if a <= race.address), "?")
-            where = f"`{name}`, byte {race.address - memory.addresses().get(name, 0)}"
+            name = memory.closest(race.address // 4)
+            where = f"`{name}`, byte {race.address - memory.addresses()[name]}"
         why = "no barrier between them."
         if race.programs:
             why = "programs {} and {}. Nothing keeps two programs in order.".format(*race.programs)
-        ending = " The output is still right here, so an output test can miss this." if right else ""
+        end = "" if "output" in report.failed else " The output is still right here, so an output test can miss this."
         places = report.place(race.first), report.place(race.second)
-        report.add("races", "RACE", f"{race.kind} in {where}", *places, why + ending)
+        report.add("races", "RACE", f"{race.kind} in {where}", *places, why + end)
     if not report.failed:  # once more in a shuffled order: does the result depend on it?
         memory = Memory(arrays, compiled.outputs)
         ThreadRun(compiled.thread, memory, scalars, grid, seed=0)
