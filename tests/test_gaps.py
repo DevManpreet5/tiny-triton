@@ -89,3 +89,59 @@ def test_math_functions_on_the_gpu(name, tmp_path, record_property):
     use = np.abs(want) > 1.2e-38  # below that there are not enough bits for a relative error
     record_property("largest_relative_error", float(np.max(np.abs(got[use] / want[use] - 1))))
     assert not triton.check(**case, gpu=True).failed
+
+
+def test_cdiv():
+    assert [triton.cdiv(n, 4) for n in (1, 4, 5, 8, 9)] == [1, 1, 2, 2, 3]
+
+
+SMALL = {  # body -> what the four cells of `out` should hold. x is 0, 1, 2, 3
+    "for i in range(2, 4):\n    v = v + i\ntl.store(out + o, v)": [5, 6, 7, 8],
+    "for i in range(1, 6, 2):\n    v = v + i\ntl.store(out + o, v)": [9, 10, 11, 12],
+    "tl.store(out + o, tl.sum(v[:, None] + v[None, :], axis=-1))": [6, 10, 14, 18],
+    "tl.store(out + o, tl.max(v[:, None] - v[None, :], axis=-2))": [3, 2, 1, 0],
+    "tl.store(out + o, tl.log(v - 1.0))": [np.nan, -np.inf, 0, np.log(2)],
+    "tl.store(out + o, tl.sqrt(1.0 - v))": [1, 0, np.nan, np.nan],
+    "tl.store(out + o, (v - 1.0) / 0.0)": [-np.inf, np.nan, np.inf, np.inf],
+    "tl.store(out + o, tl.where(o + -2147483648 < 0, 1.0, 2.0))": [1, 1, 1, 1],
+    "tl.store(out + o, (o + 2147483647) * 1.0)": [2147483647, -2147483648, -2147483647, -2147483646],
+    "tl.store(out + o, load(x + o) + arange(0, 4))": [0, 2, 4, 6],
+}
+
+
+@pytest.mark.parametrize("body", SMALL)
+def test_small_kernels(body, tmp_path):
+    start = "o = tl.arange(0, 4)\nv = tl.load(x + o)\n"
+    text = "import tiny_triton as triton\nimport tiny_triton.language as tl\n"
+    text += "from tiny_triton.language import arange, load\n\n\n@triton.jit\ndef fuzz(x, out):\n"
+    run = load_kernel(text + "".join(f"    {line}\n" for line in (start + body).split("\n")), tmp_path)
+    args = dict(x=np.arange(4, dtype=np.float32), out=zeros())
+    report = triton.check(run, 1, args, 1, expected=dict(out=np.array(SMALL[body], np.float32)))
+    assert not report.failed, report
+    assert compare(run, 1, args, 1, exact="log" not in body) == []
+
+
+@pytest.mark.parametrize("line,message", [
+    ("y = -(tl.arange(0, 4) < 2)", "not supported on tiles"), ("y = tl.full((4,), 1.5, tl.int32)", "1.5 is a float"),
+    ("y = tl.program_id(3)", "0, 1 or 2"), ("y = tl.sum(tl.arange(0, 4), axis=-2)", "there is no axis"),
+])  # fmt: skip
+def test_messages_that_nobody_asked_for_before(line, message, tmp_path):
+    with pytest.raises(triton.CompileError, match=message):
+        triton.check(kernel("out", line, tmp_path), 1, dict(out=zeros()))
+
+
+def test_all_three_axes_of_a_grid(tmp_path):
+    body = "p = tl.program_id(0) + tl.program_id(1) * 2 + tl.program_id(2) * 6\ntl.store(out + p, p)"
+    run, args = kernel("out", body, tmp_path), dict(out=zeros(24, np.int32) - 1)
+    report = triton.check(run, (2, 3, 4), args, 1, expected=dict(out=np.arange(24)))
+    assert not report.failed, report
+    assert compare(run, (2, 3, 4), args, 1) == []
+
+
+def test_explain_cuts_long_lists_only_when_asked(tmp_path):
+    run = kernel("x, out", "o = tl.arange(0, 256)\ntl.store(out + o, tl.load(x + o))", tmp_path)
+    args = dict(x=zeros(256), out=zeros(256))
+    short, full = triton.explain(run, args), triton.explain(run, args, limit=None)
+    assert " more" in short and " more" not in full and len(short) < len(full)
+    line = short.split("tl.store")[1]
+    assert line.count("        ptx  ") == 5  # four lines and "... more"
