@@ -119,16 +119,16 @@ tiny-triton is slower in every row:
 
 | Kernel | Size | Tile | tiny-triton | Triton | Slower by |
 |---|---|---|---|---|---|
-| vector add | 16,777,216 | 1024 | 0.95 ms | 0.87 ms | 1.1x |
-| softmax | 4096 x 1024 | 1 x 1024 | 0.33 ms | 0.17 ms | 2.0x |
+| vector add | 16,777,216 | 1024 | 0.92 ms | 0.86 ms | 1.1x |
+| softmax | 4096 x 1024 | 1 x 1024 | 0.37 ms | 0.16 ms | 2.3x |
 | softmax | 4096 x 1024 | 4 x 1024 | 0.23 ms | 0.17 ms | 1.4x |
-| matmul | 1024 x 1024 x 1024 | 32 x 32 x 32 | 1.32 ms | 1.05 ms | 1.3x |
-| matmul | 1024 x 1024 x 1024 | 64 x 64 x 16 | 1.10 ms | 0.61 ms | 1.8x |
-| attention | 4096 queries, 128 keys, 64 wide | 8 x 128 x 32 | 0.48 ms | 0.21 ms | 2.3x |
+| matmul | 1024 x 1024 x 1024 | 32 x 32 x 32 | 1.42 ms | 1.14 ms | 1.2x |
+| matmul | 1024 x 1024 x 1024 | 64 x 64 x 16 | 1.20 ms | 0.68 ms | 1.8x |
+| attention | 4096 queries, 128 keys, 64 wide | 8 x 128 x 32 | 0.47 ms | 0.22 ms | 2.1x |
 
 Median of 100 launches, 4 warps, float32. The GPU was warmed up first and both took turns. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130, Python 3.13. Times on Kaggle move from session to session. All numbers are in [kaggle/results/results.json](kaggle/results/results.json), and `scripts/table.py` prints both tables from it.
 
-Floats are compared with a relative limit of 1e-5. PTX has no exp instruction, so exp(x) is 2^(x * log2(e)), and that can be off by about 4e-6 at the far end of its range. Sums that cancel out get a little on top.
+Floats are compared with a relative limit of 1e-5. PTX has no exp instruction, so exp(x) is 2^(x * log2(e)), and that can be off by about 4e-6 at the far end of its range. On the T4 the largest error in 4,096 values was 3.8e-6. Sums that cancel out get a little on top.
 
 ## What it supports
 
