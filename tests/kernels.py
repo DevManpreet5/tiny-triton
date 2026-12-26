@@ -92,15 +92,22 @@ class Writer:
             b = self.new(f"tl.load(x_ptr + {index}, mask={index} < n, other=0)", "f32", (k, 2))
         return self.new(f"tl.dot({a} * 0.125, {b})", "f32", (self.tiles[a][1][0], self.tiles[b][1][1]))
 
-    def loop(self):
-        """Carry one float and one int tile, with whatever happens in between."""
+    def loop(self, depth=0):
+        """Carry one float and one int tile, with whatever happens in between. Sometimes with a loop in the loop, and
+        with limits that are known only at run time or that make it run zero times."""
         carried = [self.pick(lambda d, s: d == "f32"), self.pick(lambda d, s: d == "i32")]
         carried = [name for name in carried if name]
         outside = dict(self.tiles)
-        self.lines.append(f"{self.tab}for i{self.count} in range(0, {self.random.choice(['3', '1', 'pid + 1'])}):")
+        index, limits = f"i{self.count}_{depth}", ["3", "2", "0", "pid", "pid + 1", "tl.load(i_ptr + 5) & 3"]
+        self.lines.append(f"{self.tab}for {index} in range(0, {self.random.choice(limits)}):")
         self.tab += "    "
         for _ in range(self.random.randint(1, 4)):
             self.step()
+        if carried and self.random.random() < 0.5:
+            dtype, shape = self.tiles[carried[-1]]
+            self.new(f"{carried[-1]} + {index}", dtype, shape)
+        if depth < 1 and self.random.random() < 0.4:
+            self.loop(depth + 1)
         for name in carried:
             dtype, shape = outside[name]
             new = self.pick(lambda d, s, dtype=dtype, shape=shape: (d, s) == (dtype, shape))
