@@ -30,7 +30,7 @@ RACE  read after write in shared memory, byte 2048
 
 That last sentence is the reason for the check. A missing barrier often still gives the right numbers. I ran into this in [an earlier post](https://devmanpreet5-portfolio.vercel.app/blog2/).
 
-It is the same on a real GPU. I dropped each of the six barriers in softmax and matmul and ran every version 50 times on a Tesla T4. For five of them the output was right all 50 times. For the first barrier of matmul it was wrong all 50 times. The race check reports all six.
+![Four threads with a barrier and without one](docs/barrier.svg)
 
 To see what each line of a kernel turns into:
 
@@ -60,7 +60,7 @@ PTX  -> runtime.py -> the driver compiles and runs it
 
 Element `e` of a tile belongs to thread `e % T`. When a thread needs an element that it does not own, the owner writes it to shared memory, everyone waits at a barrier, and the thread reads it. The lowering remembers what was touched since the last barrier and adds a new one only when there is a conflict.
 
-Loops have a trap. The writes of the next round can overtake the reads of this round, so sometimes a loop needs one more barrier at its end. `--drop-barrier 1` on `examples/matmul.py` shows what happens without it.
+Loops have a trap. The writes of the next round can overtake the reads of this round, so sometimes a loop needs one more barrier at its end. `check examples/matmul.py --drop-barrier 1` shows the race that appears without it.
 
 A kernel can run in three ways, and they have to agree: Block IR in numpy, Thread IR one thread at a time in Python, and PTX on a GPU.
 
@@ -72,23 +72,61 @@ A kernel can run in three ways, and they have to agree: Block IR in numpy, Threa
 
 Each check misses bugs that the others find. The tests break kernels on purpose and name the check that has to catch each bug.
 
+## On a real GPU
+
+I dropped each of the 14 barriers in softmax, matmul and attention, one at a time, and ran every version 50 times on a Tesla T4.
+
+| Barrier that was dropped | Output on the T4 |
+|---|---|
+| Before a dot reads its tiles (1 in matmul, 2 in attention) | wrong in 50 of 50 runs |
+| All 11 others | right in 50 of 50 runs |
+
+The race check reports all 14, without a GPU.
+
+## The ping-pong bug, in small
+
+The post above ends with a bug in Triton. Its ping-pong schedule lets one half of the threads run a barrier ahead of the other half. That is safe as long as the loop has only the barriers that the schedule was made for. `demos/pingpong.py` is a small model of it, written by hand in Thread IR:
+
+```
+uv run python demos/pingpong.py
+```
+```
+ping-pong off  rounding step off
+PASS  output right, guard areas untouched, 0 races
+
+ping-pong on   rounding step off
+PASS  output right, guard areas untouched, 0 races
+
+ping-pong off  rounding step on
+PASS  output right, guard areas untouched, 0 races
+
+ping-pong on   rounding step on
+RACE  read after write in shared memory, byte 384
+      thread 32 writes   pingpong.py:30   v = x[(i + 1) * 64 + t]; scale[t] = abs(v)      # rounding, part 1
+      thread 0  reads    pingpong.py:31   v = v / max(scale)          # rounding, part 2: reads all scales
+      no barrier between them. The output is still right here, so an output test can miss this.
+```
+
+"Here" means in the interpreter, where all threads move at the same speed. On the T4 the last one was wrong in 50 of 50 runs, and the other three were right. It is a model of the schedule, not of the machine code in the post.
+
 ## Next to real Triton
 
-The files in `examples/` also run under real Triton when only the two import lines change. I ran them in both on the same Tesla T4, and also 60 random kernels. All outputs of the examples were right in both. The random kernels work on numbers without rounding, and all 60 gave exactly the same output in both.
+The files in `examples/` also run under real Triton when only the two import lines change. I ran them in both on the same T4, and all outputs were right in both. I also ran 200 random kernels in both. They work on numbers without rounding, and every one gave exactly the same output.
 
 tiny-triton is slower in every row:
 
 | Kernel | Size | Tile | tiny-triton | Triton | Slower by |
 |---|---|---|---|---|---|
-| vector add | 16,777,216 | 1024 | 0.909 ms | 0.847 ms | 1.07x |
-| softmax | 4096 x 1024 | 1 x 1024 | 0.443 ms | 0.163 ms | 2.7x |
-| softmax | 4096 x 1024 | 4 x 1024 | 0.261 ms | 0.167 ms | 1.6x |
-| matmul | 1024 x 1024 x 1024 | 32 x 32 x 32 | 1.773 ms | 1.275 ms | 1.4x |
-| matmul | 1024 x 1024 x 1024 | 64 x 64 x 16 | 1.618 ms | 0.469 ms | 3.4x |
+| vector add | 16,777,216 | 1024 | 0.93 ms | 0.86 ms | 1.1x |
+| softmax | 4096 x 1024 | 1 x 1024 | 0.34 ms | 0.16 ms | 2.1x |
+| softmax | 4096 x 1024 | 4 x 1024 | 0.23 ms | 0.17 ms | 1.4x |
+| matmul | 1024 x 1024 x 1024 | 32 x 32 x 32 | 1.40 ms | 1.12 ms | 1.2x |
+| matmul | 1024 x 1024 x 1024 | 64 x 64 x 16 | 1.16 ms | 0.65 ms | 1.8x |
+| attention | 4096 queries, 128 keys, 64 wide | 8 x 128 x 32 | 0.46 ms | 0.23 ms | 2.0x |
 
-Median of 100 launches after a warm-up, 4 warps, float32. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130, Python 3.13. This is one session. Times on Kaggle move from session to session, matmul the most. All numbers are in [kaggle/results/results.json](kaggle/results/results.json).
+Median of 100 launches, 4 warps, float32. The GPU was warmed up first and both took turns. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130, Python 3.13. Times on Kaggle move from session to session. All numbers are in [kaggle/results/results.json](kaggle/results/results.json), and `scripts/table.py` prints this table from it.
 
-Floats are compared with a relative limit of 1e-5, plus 1e-6 of the largest value. PTX has no exp instruction, so exp(x) is 2^(x * log2(e)), and that can be off by up to 8.3e-6 at the far end of its range.
+Floats are compared with a relative limit of 1e-5. PTX has no exp instruction, so exp(x) is 2^(x * log2(e)), and that can be off by up to 8.3e-6 at the far end of its range. Sums that cancel out get a little on top.
 
 ## What it supports
 
@@ -96,7 +134,7 @@ Floats are compared with a relative limit of 1e-5, plus 1e-6 of the largest valu
 
 It does not support function calls inside kernels, `if` on runtime values, 16-bit floats, atomics, async copies, tensor cores or more than one GPU. Unsupported code stops with the source line and a sentence on what to do.
 
-The check only finds races that happen with the inputs and sizes you run. It is not a proof.
+The check only finds what happens with the inputs and sizes you run. It is not a proof. One more hole: `tl.max` ignores NaN, so it can hide that a masked load without `other=` gave undefined values.
 
 ## Tests
 
@@ -104,7 +142,7 @@ The check only finds races that happen with the inputs and sizes you run. It is 
 uv run pytest -n auto
 ```
 
-The 263 GPU tests are skipped if there is no NVIDIA driver. On the T4 all of them pass. `kaggle/build.py` packs everything into one script for Kaggle.
+The 280 GPU tests are skipped if there is no NVIDIA driver. On the T4 all of them pass. `kaggle/build.py` packs everything into one script for Kaggle.
 
 ## Related work
 
