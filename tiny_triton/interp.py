@@ -288,7 +288,7 @@ class ThreadRun:
             self.compare_threads()
             if len(arrived) > 1:
                 where = ", ".join(f"thread {ts[0]} at {e}" for e, ts in arrived.items())
-                self.problems.append(f"Threads wait at different barriers: {where}. A real GPU would hang here.")
+                self.problems.append(f"Threads wait at different barriers: {where}. On a GPU this is undefined.")
                 return
 
     # memory
