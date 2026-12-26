@@ -13,7 +13,7 @@ from tiny_triton.interp import Memory, ThreadRun
 from tiny_triton.ptx import Ptx
 
 
-def compare(kernel, grid, args, num_warps=4, change=lambda text: text, **_):
+def compare(kernel, grid, args, num_warps=4, change=lambda text: text, exact=True, **_):
     """Run Thread IR and PTX. Returns the names of the arrays that differ."""
     kinds, arrays, scalars = kernel.bind((), args)
     compiled, axes = kernel.compile(kinds, num_warps), triton.three_axes(grid)
@@ -22,7 +22,8 @@ def compare(kernel, grid, args, num_warps=4, change=lambda text: text, **_):
     values = {n: a for n, a in theirs.addresses().items()} | scalars
     params = [values[p.name] for p in compiled.thread.params]
     Simulator(change(Ptx(compiled.thread).text())).run(theirs, params, compiled.thread.attrs["threads"], axes)
-    return [n for n in arrays if not np.array_equal(ours.array(n), theirs.array(n), equal_nan=True)]
+    limit = 0 if exact else 1e-6
+    return [n for n in arrays if not np.allclose(ours.array(n), theirs.array(n), limit, 0, equal_nan=True)]
 
 
 @pytest.mark.parametrize("name", SIZES)

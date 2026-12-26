@@ -140,6 +140,7 @@ Known limits of the check:
 
 - It only finds what happens with the inputs and sizes you run. It is not a proof.
 - A sum whose parts almost cancel out can have more rounding than the limit allows. Then a correct kernel fails.
+- On a GPU, `tl.log` has an absolute error of up to 2^-22 for values around 1. If the value is closer to 1 than about 2%, that is more than the limit, and a check on the GPU can fail.
 - `tl.max` ignores NaN, so it can hide that a masked load without `other=` gave undefined values.
 
 ## Tests
@@ -150,7 +151,7 @@ uv run pytest -n auto
 
 This runs on a laptop in a few seconds. It includes random kernels, and a small simulator that runs the PTX text and has to agree with the other two.
 
-The 280 GPU tests are skipped if there is no NVIDIA driver. On the T4 all of them pass. `kaggle/build.py` packs everything into one script for Kaggle.
+The 284 GPU tests are skipped if there is no NVIDIA driver. On the T4 all of them pass. `kaggle/build.py` packs everything into one script for Kaggle.
 
 ## Related work
 
