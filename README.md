@@ -144,6 +144,8 @@ The check only finds what happens with the inputs and sizes you run. It is not a
 uv run pytest -n auto
 ```
 
+This runs on a laptop in a few seconds. It includes random kernels, and a small simulator that runs the PTX text and has to agree with the other two.
+
 The 280 GPU tests are skipped if there is no NVIDIA driver. On the T4 all of them pass. `kaggle/build.py` packs everything into one script for Kaggle.
 
 ## Related work
