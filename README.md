@@ -42,7 +42,7 @@ This is a complete kernel, [`examples/vector_add.py`](examples/vector_add.py). I
 ```python
 @triton.jit
 def vector_add(x_ptr, y_ptr, z_ptr, n, BLOCK: tl.constexpr):
-    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)  # which 256 numbers this copy handles
+    offsets = tl.program_id(0) * BLOCK + tl.arange(0, BLOCK)  # its 256 numbers
     mask = offsets < n  # the last block can be longer than the array
     x = tl.load(x_ptr + offsets, mask=mask)  # x_ptr is the address of the array on the GPU
     y = tl.load(y_ptr + offsets, mask=mask)
