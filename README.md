@@ -9,7 +9,7 @@ It is a project to learn how a GPU compiler works. The whole package is under 1,
 You need git and [uv](https://docs.astral.sh/uv/).
 
 ```
-git clone <this repo> && cd tiny-triton
+git clone https://github.com/DevManpreet5/tiny-triton && cd tiny-triton
 uv run python -m tiny_triton check examples/softmax.py
 ```
 ```
