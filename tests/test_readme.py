@@ -6,6 +6,8 @@ import re
 import subprocess
 import sys
 
+import pytest
+
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 
 
@@ -17,11 +19,19 @@ def output(*command):
 
 def test_every_quoted_output_is_real():
     text = (ROOT / "README.md").read_text()
-    commands = re.findall(r"^uv run python (.+)$", text, re.M)
-    shown = re.findall(r"```\n((?:PASS|RACE|ping-pong| +\d+  ).*?)\n```", text, re.S)
-    assert len(commands) == len(shown) == 4
-    for command, block in zip(commands, shown):
+    pairs = re.findall(r"```bash\nuv run python ([^\n]+)\n```\n```text\n(.*?)\n```", text, re.S)
+    assert len(pairs) == 4
+    for command, block in pairs:
         assert block in output(*command.split()), command
+
+
+@pytest.mark.skipif(not (ROOT / "docs").exists(), reason="the pictures are not packed for Kaggle")
+def test_every_picture_and_link_exists():
+    text = (ROOT / "README.md").read_text()
+    paths = re.findall(r'(?:src|srcset|href)="(?!http|#)([^"]+)"', text) + re.findall(r"\]\((?!http|#)([^)]+)\)", text)
+    assert len(paths) > 20
+    for path in paths:
+        assert (ROOT / path).exists(), path
 
 
 def test_the_tables_come_from_the_results():
