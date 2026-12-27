@@ -20,7 +20,7 @@ def output(*command):
 def test_every_quoted_output_is_real():
     text = (ROOT / "README.md").read_text()
     pairs = re.findall(r"```bash\nuv run python ([^\n]+)\n```\n```text\n(.*?)\n```", text, re.S)
-    assert len(pairs) == 4
+    assert len(pairs) == 3
     for command, block in pairs:
         assert block in output(*command.split()), command
 
@@ -29,7 +29,7 @@ def test_every_quoted_output_is_real():
 def test_every_picture_and_link_exists():
     text = (ROOT / "README.md").read_text()
     paths = re.findall(r'(?:src|srcset|href)="(?!http|#)([^"]+)"', text) + re.findall(r"\]\((?!http|#)([^)]+)\)", text)
-    assert len(paths) > 20
+    assert len(paths) > 6
     for path in paths:
         assert (ROOT / path).exists(), path
 

@@ -1,36 +1,22 @@
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/hero-dark.gif">
-  <img src="docs/img/hero-light.gif" width="860" alt="A very small Triton. Python kernel in, PTX out, in under 1,500 lines. And it finds missing barriers without a GPU. Four balls run to a line, wait for the last one, and go on together.">
-</picture>
+<img src="docs/img/hero.gif" width="100%" alt="The words tiny-triton, written by dots that light up one by one. A line sweeps over them. Then the dot of the i turns red, with the label: read before write.">
 
-<p align="center">
-  <a href="#try-it"><b>Try it without a GPU</b></a> ·
-  <a href="#how-it-works">How it works</a> ·
-  <a href="#next-to-real-triton">Next to real Triton</a> ·
-  <a href="demos/pingpong.py">The ping-pong bug, in small</a> ·
-  <a href="https://devmanpreet5-portfolio.vercel.app/blog2/index.html">The post behind it</a>
-</p>
+### Spot the bug
 
-I wanted to know how a GPU compiler works, so I built a small one. It takes a kernel in real Triton syntax, prints PTX and lets the NVIDIA driver run it. There is no LLVM, no MLIR and no CUDA toolkit in it, only Python and numpy.
+One thread of a softmax, in the middle of the kernel. `m` holds the largest value of each row.
 
-It can also **check its own kernels for races on a laptop that has no GPU**. That part comes from [an earlier project](https://github.com/DevManpreet5/rocjitsu-kernel-check), where I learned that a missing barrier usually still gives the right answer.
-
-## Try it
-
-You need [uv](https://docs.astral.sh/uv/) and no GPU.
-
-```bash
-git clone https://github.com/DevManpreet5/tiny-triton && cd tiny-triton
-```
-
-```bash
-uv run python -m tiny_triton check examples/softmax.py
-```
 ```text
-PASS  output right, guard areas untouched, 0 races
+st type=f32 space=shared offset=2048 %i.16, %m, %active      ; my m goes to shared memory
+%m.2: f32 = ld space=shared offset=2048 %smem, None, None    ; somebody's m comes back
+%x.4: f32 = sub %x, %m.2
 ```
 
-Now leave out one barrier:
+I ran this on a Tesla T4 fifty times. The answer was right fifty times. It is still broken.
+
+<details>
+<summary><b>What is wrong with it?</b></summary>
+<br>
+
+Nobody waits. Another thread may still be writing the value that this one reads. tiny-triton finds that on a laptop:
 
 ```bash
 uv run python -m tiny_triton check examples/softmax.py --drop-barrier 1
@@ -42,47 +28,44 @@ RACE  read after write in shared memory, byte 2048
       no barrier between them. The output is still right here, so an output test can miss this.
 ```
 
-## Why a missing barrier is hard to see
+</details>
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/barrier-dark.gif">
-  <img src="docs/img/barrier-light.gif" width="860" alt="Four threads each write one cell and then all read cell 3. With a barrier the reads wait for the last write. Without it, three threads read before thread 3 has finished writing.">
-</picture>
+## So what is this?
 
-I dropped each of the 14 barriers in three kernels, one at a time, and ran every version 50 times on a Tesla T4. **For 11 of the 14, the output was right every single time.**
+A compiler for GPU kernels, small enough to read in an evening. You write a kernel in Triton's own syntax. It comes out as PTX, and the NVIDIA driver runs it. 1,499 lines of Python, one dependency (numpy), no LLVM, no MLIR, no CUDA toolkit.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/dropped-dark.png">
-  <img src="docs/img/dropped-light.png" width="860" alt="Fourteen dropped barriers. The output test on the T4 notices 3 of them. The race check notices all 14.">
-</picture>
+```python
+@triton.jit
+def softmax(x_ptr, y_ptr, rows, cols, ROWS: tl.constexpr, COLS: tl.constexpr):
+    ...
+    m = tl.max(x, axis=1)
+    x = x - m[:, None]      # every thread needs all of m, so the compiler adds a barrier here
+```
 
-The other three are the ones before a matrix multiply reads its tiles. Even those are not certain: in [an earlier session](kaggle/results/earlier-session.json) one of them still gave the right output in 2 of 50 runs.
+And because it knows every barrier it places, it can also take one away and show you what breaks.
 
-## Three checks, and you need all of them
+```bash
+git clone https://github.com/DevManpreet5/tiny-triton && cd tiny-triton
+uv run python -m tiny_triton check examples/softmax.py
+```
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/checks-dark.gif">
-  <img src="docs/img/checks-light.gif" width="860" alt="Planted bugs. The race check catches a dropped barrier. The output check catches a loop that stops a tile early and a mask that is off by one. Only the guard areas catch a store without a mask. A write 1 GiB past the end shows in the output and the guards.">
-</picture>
+That is the whole setup. You need [uv](https://docs.astral.sh/uv/), not a GPU.
 
-- **Output:** compare with the right answer. Outputs start with a marker value, so cells that were never written show up. If the file gives no right answer, the reference is only the compiler's own first stage. That finds compiler bugs, but not a mistake in the kernel.
-- **Guard areas:** 32 KB of known values on both sides of every array. If they change, the kernel wrote outside.
-- **Races:** two threads, the same address, at least one write, no barrier in between. Two threads that write the same value are only a note. Two programs that touch the same output cell are reported too.
+## 128 threads, one missing line
 
-## How it works
+<img src="docs/img/race.gif" width="100%" alt="Two grids of 128 dots. On the left all threads write, wait for each other and then read. On the right nobody waits, and some threads read a cell that nobody has written yet.">
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/stages-dark.gif">
-  <img src="docs/img/stages-light.gif" width="860" alt="One line of softmax goes through four stages: Python, Block IR, Thread IR and PTX. A barrier appears in Thread IR and becomes bar.sync in PTX.">
-</picture>
+<sub>A drawing with random timing. Yellow has written, green has read, a red ring has read too early.</sub>
 
-<sub>Shortened. `explain examples/softmax.py --full` prints every line.</sub>
+On a real GPU the timing is far more regular, and that is the nasty part. Most of the time the missing line does not show. So I took three kernels with 14 barriers in total, removed one at a time, and ran each version 50 times:
 
-A tile is shared out so that element `e` belongs to thread `e % T`. When a thread needs an element that it does not own, the owner writes it to shared memory, everyone waits at a barrier, and the thread reads it.
+<img src="docs/img/runs.png" width="100%" alt="700 dots, one for each run on a Tesla T4. For 11 of 14 missing barriers all 50 answers were right. For 3 all 50 were wrong. The race check reported all 14.">
 
-**Barriers are not placed by hand.** The compiler remembers what was touched since the last barrier and adds a new one only when there is a conflict. Loops have a trap: the writes of the next round can overtake the reads of this round, so sometimes a loop needs one more barrier at its end. `check examples/matmul.py --drop-barrier 1` shows the race that appears without it.
+**550 of these 700 runs of broken code gave the right answer.** The race check reported all 14, without a GPU. In [another session](kaggle/results/earlier-session.json) one of the three red columns came out right twice, so even those are not safe to test by output.
 
-You can look at every step yourself:
+## X-ray a kernel
+
+`explain` shows what each line of Python turns into, all the way down.
 
 ```bash
 uv run python -m tiny_triton explain examples/vector_add.py
@@ -96,26 +79,28 @@ uv run python -m tiny_triton explain examples/vector_add.py
         ptx     setp.lt.s32 %p1, %r6, %r0;
 ```
 
-## Next to real Triton
+| | Sees | Does |
+|---|---|---|
+| **block** | whole tiles | checks types and shapes, keeps the source line of everything |
+| **thread** | one thread | gives element `e` to thread `e % T`, moves the rest through shared memory |
+| **ptx** | one instruction | prints it |
 
-The files in [`examples/`](examples) also run under real Triton when only the two import lines change. I ran them in both on the same T4, and all outputs were right in both. Then I let a script write random kernels, with loops, reductions, broadcasts and matrix multiplies:
+Barriers appear in the middle step, and only where they are needed. The compiler keeps track of what was touched since the last one. The hard case is a loop: the next round can write a cell that somebody is still reading in this round. `check examples/matmul.py --drop-barrier 1` takes that barrier away.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/score-dark.png">
-  <img src="docs/img/score-light.png" width="860" alt="200 random kernels give the same bits as real Triton, 0 do not.">
-</picture>
+## How do I know that it works?
 
-It is slower than Triton in every case, by 1.1 to 2.3 times:
+Every kernel runs three times: tile by tile in numpy, thread by thread in Python, and as PTX on a T4. All three have to agree. On top of that:
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/speed-dark.png">
-  <img src="docs/img/speed-light.png" width="860" alt="Time per launch for six kernels. tiny-triton is slower than Triton by 1.1 to 2.3 times.">
-</picture>
+- **Real Triton as the judge.** A script writes random kernels with loops, reductions, broadcasts and matrix multiplies. I ran 200 of them through tiny-triton and through Triton 3.6.0 on the same T4. All 200 gave the same bits.
+- **Bugs on purpose.** The tests drop barriers, drop masks, stop loops early and write past the end. Each one has to be caught, and by the right check: a wrong answer, a damaged guard area around an array, or a race.
+- **429 tests on a laptop, 284 on the GPU.** The numbers on this page come from [one results file](kaggle/results/results.json), and a test compares this page with it.
 
-<sub>Median of 100 launches, 4 warps, float32. The GPU was warmed up first and both took turns. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130. This is one session, and times on Kaggle move from session to session.</sub>
+It is not fast. Triton wins every time:
+
+<img src="docs/img/speed.png" width="100%" alt="Time for one launch of six kernels. tiny-triton is slower than Triton by 1.1 to 2.3 times.">
 
 <details>
-<summary>The numbers as tables</summary>
+<summary>Exact numbers and how they were measured</summary>
 
 | Kernel | Size | Tile | tiny-triton | Triton | Slower by |
 |---|---|---|---|---|---|
@@ -133,20 +118,15 @@ It is slower than Triton in every case, by 1.1 to 2.3 times:
 | attention, barrier 6 | 50 of 50 runs |
 | the other 11 | 0 of 50 runs |
 
-All of them come from [`kaggle/results/results.json`](kaggle/results/results.json). `scripts/table.py` prints these tables from it.
+Median of 100 launches, 4 warps, float32, warm GPU, both in turns. Tesla T4, driver 580.178.04, Triton 3.6.0, torch 2.11.0+cu130. One session on Kaggle, and other sessions differ a bit.
 
 </details>
 
-## The ping-pong bug, in small
+## A bug from the real Triton, rebuilt in 170 lines
 
-My earlier project found a bug in Triton. Its ping-pong schedule lets one half of the threads run a barrier ahead of the other half. That is safe as long as the loop has only the barriers that the schedule planned for.
+My last post was about [a bug I found in Triton](https://devmanpreet5-portfolio.vercel.app/blog2/index.html). One half of the threads runs a barrier ahead of the other half, on purpose, to keep the hardware busy. Then a rounding step brings its own barrier, and the two halves meet at the wrong place. No barrier is missing. They just don't belong together.
 
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="docs/img/pingpong-dark.gif">
-  <img src="docs/img/pingpong-light.gif" width="860" alt="As planned, half 1 runs one barrier ahead of half 2 and they never touch shared memory in the same step. With a rounding step in the loop, half 1 already uses the scales while half 2 is still writing them.">
-</picture>
-
-[`demos/pingpong.py`](demos/pingpong.py) is a small model of it. The schedule alone is fine, and the rounding step alone is fine. Together:
+[`demos/pingpong.py`](demos/pingpong.py) has the same shape in small. Each part is fine alone. Together:
 
 ```bash
 uv run python demos/pingpong.py
@@ -159,42 +139,38 @@ RACE  read after write in shared memory, byte 384
       no barrier between them. The output is still right here, so an output test can miss this.
 ```
 
-"Here" means in the interpreter, where all threads move at the same speed. On the T4 this version was wrong in 50 of 50 runs. It is a model of the schedule, not of the machine code in the post.
+"Here" is the interpreter, where all threads run at the same speed. On the T4 it was wrong 50 times out of 50. This is a model of the schedule, not the machine code from the post.
 
-## What is here
+## Fine print
 
-| Folder | What |
-|---|---|
-| [`tiny_triton/`](tiny_triton) | The compiler, both interpreters and the race check. 1,499 lines without blanks and comments |
-| [`examples/`](examples) | Vector add, softmax, matmul and a small attention head |
-| [`demos/`](demos) | The ping-pong bug, in small |
-| [`tests/`](tests) | 429 tests for a laptop, 284 for a GPU. They break kernels on purpose, write random ones, and run the PTX text in a small simulator |
-| [`kaggle/`](kaggle) | Packs everything into one script for a free T4, and the results |
-| [`docs/figures/`](docs/figures) | The source of the pictures above |
-
-A kernel can run in three ways that have to agree: whole tiles in numpy, thread by thread in Python, and PTX on a GPU.
-
-```bash
-uv run pytest -n auto
-```
-
-## What it supports
+<details>
+<summary>What the language can do</summary>
+<br>
 
 `float32` and `int32` arrays, int and float scalars, `tl.constexpr`, `program_id`, `arange`, `load` and `store` with `mask`, `+ - * /`, comparisons, `&`, `exp`, `log`, `sqrt`, `abs`, `maximum`, `minimum`, `where`, `sum`, `max`, `zeros`, `full`, `dot`, `[:, None]`, and `for` over `range`.
 
-**Not supported:** function calls inside kernels, `if` on runtime values, 16-bit floats, atomics, async copies, tensor cores and more than one GPU. Unsupported code stops with the source line and a sentence on what to do.
+Not: function calls inside kernels, `if` on runtime values, 16-bit floats, atomics, async copies, tensor cores, more than one GPU. You get the source line and a sentence on what to do instead.
 
-## What the check can't tell you
+</details>
 
-- **That a kernel is correct.** It only finds what happens with the inputs and sizes you run.
-- **Small rounding against a bug, when a sum almost cancels out.** Then a correct kernel can fail. The limit is 1e-5 relative, with a little on top.
-- **Undefined values behind `tl.max`.** It ignores NaN, so it can hide that a masked load without `other=` gave undefined values.
-- **`tl.log` very close to 1, on a GPU.** There the instruction itself is less exact than the limit.
+<details>
+<summary>What the check can miss</summary>
+<br>
 
-## Related work
+- It sees only the inputs and sizes that you run. A pass is not a proof.
+- Without a right answer in the file, it compares with the first stage of the compiler. That finds compiler bugs, not a mistake in the kernel.
+- If a sum almost cancels out, rounding can be larger than the limit of 1e-5, and a correct kernel fails.
+- `tl.max` ignores NaN, so it can hide undefined values from a masked load without `other=`.
+- On a GPU, `tl.log` very close to 1 is less exact than the limit.
 
-[MoonshotAI/minitriton](https://github.com/MoonshotAI/minitriton), [HadXu/minitriton](https://github.com/HadXu/minitriton) and [srush/Triton-Puzzles](https://github.com/srush/Triton-Puzzles). And of course [Triton](https://github.com/triton-lang/triton) itself.
+</details>
 
----
+<details>
+<summary>Other small Tritons, and how to run the tests</summary>
+<br>
 
-<sub>By [Manpreet Singh](https://github.com/DevManpreet5). The work was done with Claude Code.</sub>
+[MoonshotAI/minitriton](https://github.com/MoonshotAI/minitriton) and [HadXu/minitriton](https://github.com/HadXu/minitriton) build small Tritons too. [srush/Triton-Puzzles](https://github.com/srush/Triton-Puzzles) teaches the language. [Triton](https://github.com/triton-lang/triton) is the real thing.
+
+`uv run pytest -n auto` takes a few seconds. The GPU tests skip themselves when there is no NVIDIA driver. [`kaggle/build.py`](kaggle/build.py) packs everything for a free T4.
+
+</details>

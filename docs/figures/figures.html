@@ -1,166 +1,81 @@
 <!doctype html>
 <meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Gabarito:wght@700;800&family=Atkinson+Hyperlegible+Next:wght@400;600;700&family=Atkinson+Hyperlegible+Mono:wght@400;600&display=swap" rel="stylesheet">
-<style>
-:root{--page:#fff;--ink:#0f1f41;--text:#2a3957;--muted:#5a6884;--line:#d3def2;--panel:#e9f0fc;--cell:#fff;--court:#1f56c8;
-  --court-d:#1a49ad;--ball:#ff8127;--a:#1f56c8;--a-l:#bfd3f8;--b:#0d9080;--b-l:#b4e4dc;--bad:#d92243;--bad-l:#fbd9df;--ghost:#cbd8ef}
-.dark{--page:#0d1117;--ink:#f2f6ff;--text:#cdd7ec;--muted:#93a1be;--line:#26345a;--panel:#16213a;--cell:#0e1629;--court:#1d4eb4;
-  --court-d:#173f94;--a:#5b8df0;--a-l:#25407c;--b:#1fa592;--b-l:#164c48;--bad:#ec5570;--bad-l:#4c1f30;--ghost:#2b3a60}
-*{box-sizing:border-box;margin:0}
-body{background:var(--page);width:860px;font:400 17px/1.45 "Atkinson Hyperlegible Next",sans-serif;color:var(--text)}
-#fig{width:860px;border-radius:18px;background:var(--panel);position:relative;overflow:hidden;padding:28px 30px}
-#fig.court{background:var(--court);color:#fff}
-b,.h{font-weight:700;color:var(--ink)} .court b{color:#fff}
-.disp{font-family:Gabarito,sans-serif;font-weight:800;letter-spacing:-.01em}
-.mono{font-family:"Atkinson Hyperlegible Mono",monospace;font-size:14.5px;line-height:1.55;white-space:pre}
-.muted{color:var(--muted)} .small{font-size:15px}
-.abs{position:absolute}
-svg text{font-family:"Atkinson Hyperlegible Next",sans-serif}
-table{border-collapse:collapse;width:100%} td,th{padding:9px 6px;border-top:2px solid var(--line);text-align:left;font-weight:400}
-th{border:0;color:var(--muted);font-size:14px;font-weight:600;padding-top:0}
-td:not(:first-child),th:not(:first-child){text-align:center;width:66px}
-.dot{display:inline-block;width:15px;height:15px;border-radius:50%;border:2.5px solid var(--ghost);vertical-align:-2px}
-.dot.on{background:var(--bad);border-color:var(--bad)}
-tr.now td{background:var(--cell);color:var(--ink);font-weight:700} tr.now td:first-child{box-shadow:inset 6px 0 var(--ball)}
-td:first-child{padding-left:18px}
-.pill{border:2px solid var(--line);border-radius:9px;padding:8px 12px;flex:1;line-height:1.25} .pill b{display:block}
-.pill.on{background:var(--bad);border-color:var(--bad);color:#fff} .pill.on b{color:#fff}
-.flip{display:inline-flex;gap:9px} .flip i{font:800 120px/150px Gabarito;width:96px;height:150px;background:#fff;color:#14357f;border-radius:11px;
-  text-align:center;position:relative} .flip i:after{content:"";position:absolute;left:0;right:0;top:73px;height:4px;background:var(--court)}
-</style>
-<div id="fig"></div>
+<link href="https://fonts.googleapis.com/css2?family=Martian+Mono:wght@400;700&display=swap" rel="stylesheet">
+<style>*{margin:0}body{background:transparent;width:860px}canvas{display:block;width:860px}</style>
+<canvas id="fig"></canvas>
 <script>
-const Q = new URLSearchParams(location.search), fig = document.getElementById("fig"), F = {}
-document.documentElement.className = Q.get("mode") || "light"
-const clamp = x => Math.max(0, Math.min(1, x)), ease = x => (x = clamp(x), x * x * (3 - 2 * x))
-const C = n => `var(--${n})`
-const rect = (x, y, w, h, fill, o = "") => `<rect x="${x}" y="${y}" width="${Math.max(0, w)}" height="${h}" fill="${fill}" rx="5" ${o}/>`
-const text = (x, y, s, o = "") => `<text x="${x}" y="${y}" fill="${C("text")}" font-size="16" ${o}>${s}</text>`
-const svg = (h, body) => `<svg width="800" height="${h}" viewBox="0 0 800 ${h}" style="display:block;overflow:visible">${body}</svg>`
-const say = s => `<p style="margin-top:14px;min-height:50px">${s}</p>`
+// Every figure is made of dots, and every dot is a thread or a run.
+const NIGHT = "#1d1430", DIM = "#3b2c5c", LILAC = "#b7a3ea", SUN = "#ffd166", MINT = "#74e0c1", CORAL = "#ff5d62", PAPER = "#f3edff"
+const cv = document.getElementById("fig"), g = cv.getContext("2d"), F = {}
+const clamp = (x, a = 0, b = 1) => Math.max(a, Math.min(b, x))
+const random = seed => () => (seed = (seed * 16807) % 2147483647) / 2147483647
+const mix = (a, b, k) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), [x, y] = [p(a), p(b)]
+  return `rgb(${x.map((v, i) => Math.round(v + (y[i] - v) * clamp(k))).join(",")})` }
+const dot = (x, y, r, c) => { g.fillStyle = c; g.beginPath(); g.arc(x, y, r, 0, 7); g.fill() }
+// Something went wrong here: a ring, so that it does not depend on the color alone.
+const ring = (x, y, r, c) => { g.strokeStyle = c; g.lineWidth = r * .55; g.beginPath(); g.arc(x, y, r * .74, 0, 7); g.stroke() }
+const write = (s, x, y, c = PAPER, size = 13, align = "left", weight = 400) => { g.fillStyle = c; g.textAlign = align; g.font = `${weight} ${size}px "Martian Mono"`; g.fillText(s, x, y) }
+const ground = h => { g.fillStyle = NIGHT; g.fillRect(0, 0, 860, h) }
 
-// Four threads run to a barrier. The last one opens it.
-F.hero = {seconds: 6, fps: 25, court: 1, draw(t) {
-  const arrive = [1.25, 2.55, 1.8, 0.95], leave = [5.0, 5.35, 4.8, 5.2], lanes = [52, 92, 308, 348], open = 2.85, W = 860
-  const shut = t < open || t > 5.75, glow = clamp((open - t) / .15) || clamp((t - 5.75) / .2)
-  const ball = i => t < arrive[i] ? -20 + (W / 2 - 14 - i % 2 * 0 + 20) * ease(t / arrive[i]) : t < open ? W / 2 - 14
-    : W / 2 - 14 + (W / 2 + 40) * ease((t - open) / (leave[i] - open))
-  const gate = (a, b) => `<path d="M430 ${a}V${b}" stroke="#fff" stroke-width="${3 + 3 * glow}" opacity="${.45 + .55 * glow}" ${shut ? "" : 'stroke-dasharray="12 14"'}/>`
-  fig.style.cssText = "height:400px;padding:0"
-  fig.innerHTML = `<svg width="860" height="400"><rect x="17" y="17" width="826" height="366" fill="none" stroke="#fff" stroke-width="4"/>
-    ${lanes.map((y, i) => `<path d="M36 ${y}H824" stroke="#fff" opacity=".22" stroke-width="2"/>`).join("")}
-    ${gate(30, 114)}${gate(286, 370)}
-    ${lanes.map((y, i) => `<circle cx="${ball(i)}" cy="${y}" r="13" fill="${C("ball")}"/>`).join("")}</svg>
-    <div class="abs disp" style="top:124px;width:860px;text-align:center;font-size:68px;line-height:1;color:#fff">A very small Triton</div>
-    <div class="abs" style="top:206px;width:860px;text-align:center;font-size:20px;line-height:1.5;color:#dbe6ff">Python kernel in, PTX out, in under 1,500 lines.<br>And it finds missing barriers without a GPU.</div>`
+const FONT = {t: "01000 01000 11100 01000 01000 01001 00110", i: "00100 00000 01100 00100 00100 00100 01110", n: "00000 00000 10110 11001 10001 10001 10001",
+  y: "00000 00000 10001 10001 01111 00001 01110", "-": "00000 00000 00000 01110 00000 00000 00000", r: "00000 00000 10110 11001 10000 10000 10000", o: "00000 00000 01110 10001 10001 10001 01110"}
+const LIT = new Map()   // "column,row" -> when this thread writes
+{ const rnd = random(11); [..."tiny-triton"].forEach((c, k) => FONT[c].split(" ").forEach((line, r) => [...line].forEach((b, q) => b == "1" && LIT.set(`${10 + k * 6 + q},${6 + r}`, .3 + 1.9 * rnd()))) ) }
+
+// 1. The threads write the title, wait at a barrier, and one of them gets caught.
+F.hero = {h: 260, seconds: 7.5, fps: 20, draw(t) {
+  const gate = 860 * clamp((t - 2.5) / 1.1), out = clamp((t - 6.9) / .5), late = t > 4.1 && t < 6.6, rnd = random(5)
+  for (let r = 0; r < 26; r++) for (let c = 0; c < 86; c++) { const x = 5 + c * 10, y = 5 + r * 10, when = LIT.get(`${c},${r}`), quiet = .25 + .3 * rnd()
+    if (r > 16) continue
+    if (when === undefined) { dot(x, y, 1.5, mix(NIGHT, DIM, 1 - quiet + .5 * Math.max(0, 1 - Math.abs(x - gate) / 40))); continue }
+    const on = clamp((t - when) / .18) * (1 - out), racer = c == 18 && r == 6, settled = x < gate
+    dot(x, y, 1.5 + 2.7 * on + (racer && late ? 1.6 + 1.2 * Math.sin(t * 9) : 0), racer && late ? CORAL : mix(DIM, settled ? SUN : LILAC, on)) }
+  if (gate > 0 && gate < 860) { g.fillStyle = MINT; g.fillRect(gate - 1.5, 22, 3, 148) }
+  if (late) { g.strokeStyle = CORAL; g.lineWidth = 1.5; g.beginPath(); g.moveTo(185, 56); g.lineTo(185, 34); g.lineTo(204, 34); g.stroke(); write("read before write", 211, 38.5, CORAL, 12) }
+  write("Python kernel in, PTX out.", 430, 207, PAPER, 15, "center", 700)
+  write("Finds the barrier you forgot. No GPU needed.", 430, 232, LILAC, 13, "center")
 }}
 
-// One line of softmax on its way down. The text is what `explain` prints.
-const STAGES = [["Python", "what you write", ["x = x - m[:, None]"]],
-  ["Block IR", "works on whole tiles", ["%f.0: f32[4,1]   = expand %m", "%f.1: f32[4,128] = broadcast %f.0", "%x.1: f32[4,128] = sub %x, %f.1"]],
-  ["Thread IR", "what one thread does", ["barrier id=1", "%m.2: f32 = ld space=shared offset=2048 %smem", "%x.4: f32 = sub %x, %m.2"]],
-  ["PTX", "what the driver compiles", ["bar.sync 0;", "ld.shared.f32 %f7, [%r3+2048];", "sub.rn.f32 %f11, %f0, %f7;"]]]
-F.stages = {seconds: 8, fps: 12, draw(t) {
-  let y = 0, now = Math.min(3, Math.floor(t / 1.5)), tops = []
-  const cards = STAGES.map(([name, sub, lines], i) => {
-    const h = 26 + 22.5 * lines.length, on = ease((t - i * 1.5) / .35); tops.push(y + h / 2)
-    const card = `<div class="abs" style="left:64px;top:${28 + y}px;width:172px;height:${h}px;opacity:${.35 + .65 * on};display:flex;flex-direction:column;justify-content:center">
-      <div class="disp" style="font-size:24px;line-height:1.1;color:var(--ink)">${name}</div><div class="muted" style="font-size:14px;line-height:1.3">${sub}</div></div>
-      <div class="abs mono" style="left:244px;top:${28 + y}px;width:586px;height:${h}px;border-radius:9px;background:var(--cell);padding:13px 18px;opacity:${.3 + .7 * on};
-      box-shadow:inset 5px 0 ${i == now ? C("ball") : C("line")};color:var(--ink)">${lines.map(l => /^barrier|^bar\.sync/.test(l) ? `<span style="color:var(--bad);font-weight:600">${l}</span>` : l).join("\n")}</div>`
-    y += h + 14; return card }).join("")
-  const k = Math.min(3, now), from = tops[Math.max(0, k - 1)], pos = from + (tops[k] - from) * ease((t - k * 1.5) / .4)
-  fig.style.cssText = `height:${y + 100}px`
-  fig.innerHTML = `<svg class="abs" style="left:30px;top:28px" width="24" height="${y}"><path d="M12 ${tops[0]}V${tops[3]}" stroke="${C("line")}" stroke-width="4"/>
-    ${tops.map(v => `<circle cx="12" cy="${v}" r="6" fill="${C("ghost")}"/>`).join("")}<circle cx="12" cy="${pos}" r="10" fill="${C("ball")}"/></svg>${cards}
-    <div class="abs" style="left:30px;top:${y + 28}px;width:800px">Thread 0 owns only its own part of <b>m</b>, so the others have to hand it over through shared memory. The compiler sees that and adds the barrier by itself.</div>`
+// 2. A drawing of 128 threads that write first and read afterwards.
+F.race = {h: 292, seconds: 7, fps: 16, draw(t) {
+  const N = 128, pick = random(23), at = [...Array(N)].map(() => .5 + 2.4 * pick()), need = [...Array(N)].map((_, i) => (i * 37 + 11) % N), gate = 3.15
+  const half = (x0, title, barrier) => { let early = 0
+    write(title, x0, 38, PAPER, 14, "left", 700)
+    for (let i = 0; i < N; i++) { const x = x0 + 9 + (i % 16) * 22, y = 72 + Math.floor(i / 16) * 22, w = at[i], r = barrier ? gate + .25 + .5 * (i % 7) / 7 : w + .55
+      const wrong = r < at[need[i]], done = t > r, k = clamp((t - (done ? r : w)) / .15); if (done && wrong) early++
+      if (done && wrong) ring(x, y, 7.5, mix(SUN, CORAL, k))
+      else dot(x, y, t < w ? 3 : 7.5, t < w ? DIM : done ? mix(SUN, MINT, k) : mix(DIM, SUN, k)) }
+    if (barrier && t > .5) { const n = at.filter(a => t > a).length; write(t < gate ? `barrier: ${n} of 128 are here` : "all here, now read", x0, 266, t < gate ? SUN : MINT, 12) }
+    if (!barrier) write(early ? `${early} read a cell that nobody had written` : "no one waits", x0, 266, early ? CORAL : LILAC, 12) }
+  half(36, "with the barrier", true); half(464, "without it", false)
 }}
 
-// The same four threads with the barrier and without it.
-F.barrier = {seconds: 9, fps: 15, draw(t) {
-  const start = [0, 84, 30, 180], w = 165, x0 = 92, gate = x0 + 180 + w + 32, clock = 702 * clamp((t - .4) / 6.2), now = x0 + clock
-  const row = (y, i, bar) => { const a = x0 + start[i], b = bar ? gate + 38 : a + w + 12, late = !bar && b < x0 + start[3] + w
-    const part = (x, name, dark, light, bold) => rect(x, y, w, 28, C(light)) + rect(x, y, Math.min(w, now - x), 28, C(dark)) +
-      `<text x="${x + w / 2}" y="${y + 19}" text-anchor="middle" font-size="14.5" font-weight="700" fill="${now > x + w / 2 ? "#fff" : C("ink")}">${name}</text>`
-    return text(0, y + 19, `thread ${i}`) + part(a, `write m[${i}]`, "a", "a-l") + part(b, "read m[3]", late ? "bad" : "b", late ? "bad-l" : "b-l") }
-  const panel = (y, title, bar) => text(0, y, title, 'font-weight="700"').replace(C("text"), C("ink")) + [0, 1, 2, 3].map(i => row(y + 16 + i * 36, i, bar)).join("") +
-    (bar ? rect(gate, y + 8, 6, 154, C("ink")) + text(gate - 28, y + 182, "barrier", 'font-size="15"') : "")
-  const both = panel(16, "With the barrier", 1) + panel(238, "Without it", 0) + `<path d="M${now} 4V418" stroke="${C("ball")}" stroke-width="3"/>`
-  const done = now > x0 + start[3] + w
-  fig.innerHTML = svg(420, both) + say(!done ? "Every thread writes its own cell of <b>m</b>. Then all of them read cell 3." :
-    "Without the barrier, three threads read cell 3 <b>before thread 3 has finished writing it</b>. Whether the result is still right is a matter of luck.")
+// 3. 700 runs on a T4: each dot is one of them. DATA comes from results.json.
+F.runs = {h: 330, still: 1, draw() {
+  let x = 36; const xs = []
+  write("each dot is one run on a Tesla T4 with one barrier missing", 36, 34, PAPER, 12.5, "left", 700)
+  DATA.dropped.forEach(([name, wrong], i) => { const [kernel, k] = name.split("-"); if (i && k == 0) x += 18
+    if (k == 0) write(kernel, x, 64, LILAC, 12)
+    for (let q = 0; q < 50; q++) (q < wrong ? ring : dot)(x + 5 + (q % 5) * 9.4, 82 + Math.floor(q / 5) * 14, 3.7, q < wrong ? CORAL : SUN)
+    write(`#${k}`, x + 23, 236, LILAC, 11, "center"); dot(x + 23, 262, 8, CORAL); xs.push(x); x += 54 })
+  g.strokeStyle = NIGHT; g.lineWidth = 2; xs.forEach(v => { g.beginPath(); g.moveTo(v + 19.5, 262); g.lineTo(v + 22.3, 265); g.lineTo(v + 27, 259); g.stroke() })
+  const item = (at, c, s) => { dot(at, 304, 4, c); write(s, at + 12, 308.5, PAPER, 11.5) }
+  item(41, SUN, "right answer"); ring(182, 304, 4, CORAL); write("wrong answer", 194, 308.5, PAPER, 11.5); dot(330, 304, 6.5, CORAL); write("reported by the race check, on a laptop", 344, 308.5, PAPER, 11.5)
 }}
 
-// Planted bugs. Which check notices is what tests/test_planted_bugs.py asserts.
-const BUGS = [["Nothing", "", "The unchanged kernel. Every cell is right, the guard areas are untouched and the read waits for the write."],
-  ["Drop a barrier", "r", "The output is still right in the interpreter, and often on a real GPU too. Only the race check sees it."],
-  ["Stop a tile early", "o", "The last part of every result is missing. At a multiple of the tile size this can be invisible, so test odd sizes."],
-  ["Mask off by one", "o", "One cell is never written. It still holds the marker value from before the run."],
-  ["No mask on the store", "g", "Every cell that belongs to the output is right. The kernel also writes past its end, into the guard area."],
-  ["Write 1 GiB past the end", "og", "Nothing arrives where it should, and the address is outside of every array."]]
-F.checks = {seconds: BUGS.length * 2.6, fps: 1 / 2.6, draw(t) {
-  const k = Math.min(BUGS.length - 1, Math.floor(t / 2.6 + .01)), [name, hit, why] = BUGS[k], has = c => hit.includes(c)
-  const table = `<table><tr><th>Break the kernel</th><th>Output</th><th>Guards</th><th>Races</th></tr>${BUGS.map(([n, h], i) =>
-    `<tr class="${i == k ? "now" : ""}"><td>${n}</td>${["o", "g", "r"].map(c => `<td><span class="dot ${h.includes(c) ? "on" : ""}"></span></td>`).join("")}</tr>`).join("")}</table>`
-  let cells = ""
-  for (let r = 0; r < 8; r++) for (let c = 0; c < 14; c++) { const guard = r == 0 || r == 7, y = r * 25 + (r > 0 ? 7 : 0) + (r > 6 ? 7 : 0)
-    const bad = k == 2 ? !guard : k == 3 ? r == 6 && c == 13 : k == 4 ? r == 7 && c < 9 : k == 5 ? !guard : false
-    cells += rect(c * 26, y, 22, 20, bad ? C("bad") : guard ? C("ghost") : C("a")) }
-  const late = k == 1, lanes = rect(70, 262, 294, 27, C("a-l")) + rect(88, 265, 88, 21, C("a")) + rect(70, 296, 294, 27, C("b-l")) + rect(late ? 142 : 236, 299, 88, 21, late ? C("bad") : C("b")) +
-    (late ? "" : rect(204, 256, 5, 73, C("ink"))) + text(132, 281, "write", 'text-anchor="middle" font-weight="700" font-size="14"').replace(C("text"), "#fff") +
-    text(late ? 186 : 280, 315, "read", 'text-anchor="middle" font-weight="700" font-size="14"').replace(C("text"), "#fff") + text(0, 281, "thread A", 'font-size="15"') + text(0, 315, "thread B", 'font-size="15"')
-  const pill = (n, c, yes, no) => `<div class="pill small ${has(c) ? "on" : ""}"><b>${n}</b>${has(c) ? yes : no}</div>`
-  fig.style.cssText = "height:500px"
-  fig.innerHTML = `<div class="abs" style="left:30px;top:26px;width:408px">${table}<p style="margin-top:20px">${why}</p></div>
-    <div class="abs" style="left:466px;top:24px;width:364px"><div class="small" style="display:flex;justify-content:space-between;margin-bottom:6px"><span>guard area</span><span>output in between</span></div>
-    <svg width="364" height="336" style="overflow:visible">${cells}${text(0, 244, "shared memory, same address", 'font-weight="700" font-size="15"')}${lanes}</svg>
-    <div style="display:flex;gap:9px;margin-top:14px">${pill("Output", "o", "wrong", "right")}${pill("Guards", "g", "damaged", "untouched")}${pill("Races", "r", "1 report", "0 reports")}</div></div>`
+// 4. One dot is 0.02 ms.
+F.speed = {h: 392, still: 1, draw() {
+  write("time for one launch, one dot is 0.02 ms", 36, 34, PAPER, 12.5, "left", 700)
+  dot(556, 30, 4, SUN); write("tiny-triton", 567, 34.5, PAPER, 11.5); dot(690, 30, 4, LILAC); write("Triton", 701, 34.5, PAPER, 11.5)
+  DATA.times.forEach((d, i) => { const y = 72 + i * 54, row = (v, dy, c) => { const n = Math.round(v / .02); for (let k = 0; k < n; k++) dot(206 + k * 7.1, y + dy, 2.8, c)
+      write(`${v.toFixed(2)}`, 206 + n * 7.1 + 4, y + dy + 4, c, 11) }
+    write(d.name, 36, y + 5, PAPER, 12.5, "left", 700); write(d.tile, 36, y + 22, LILAC, 10); row(d.tiny, 0, SUN); row(d.triton, 15, LILAC)
+    write(`${(d.tiny / d.triton).toFixed(1)}x`, 824, y + 12, PAPER, 13, "right", 700) })
 }}
 
-// Fourteen barriers, each dropped once and run 50 times on a T4. DATA comes from results.json.
-F.dropped = {still: 1, draw() {
-  const row = (y, title, sub, on) => text(0, y, title, 'font-weight="700" font-size="18"').replace(C("text"), C("ink")) + text(0, y + 22, sub, 'font-size="15"').replace(C("text"), C("muted")) +
-    DATA.dropped.map((d, i) => { const x = 250 + i * 37 + (i > 3 ? 14 : 0) + (i > 5 ? 14 : 0), hit = on(d)
-      return rect(x, y - 13, 31, 37, hit ? C("bad") : "none", hit ? "" : `stroke="${C("ghost")}" stroke-width="2.5"`) }).join("")
-  const heads = [["softmax", 250], ["matmul", 412], ["attention", 500]].map(([n, x]) => text(x, 14, n, 'font-size="15"')).join("")
-  fig.innerHTML = svg(166, heads + row(48, "Output test on the T4", "50 runs of each", d => d[1] > 0) + row(122, "Race check", "on a laptop, no GPU", () => 1)) +
-    `<div class="small" style="margin-top:14px"><span class="dot on" style="border-radius:4px"></span> noticed &nbsp;&nbsp; <span class="dot" style="border-radius:4px"></span> not noticed: the output was right in all 50 runs</div>`
-}}
-
-// The model from demos/pingpong.py. Half 1 runs one barrier ahead of half 2.
-const PLAN = ["read tile", "multiply", "write tile", "multiply"], EXTRA = ["read tile", "multiply", "share scales", "use scales", "multiply"]
-F.pingpong = {seconds: 12, fps: 12, court: 1, draw(t) {
-  const bad = t >= 5, steps = bad ? EXTRA : PLAN, n = steps.length, s = bad ? (t - 5) / 7 * 6.99 : t / 5 * 4.99, k = Math.floor(s), w = 128, x0 = 104, view = Math.max(0, Math.min(1, bad ? s - 4.2 : 0)) * 0
-  const total = 5, first = bad && k > 4 ? k - 4 : 0
-  const lane = (y, name, shift) => `<text x="0" y="${y + 29}" fill="#fff" font-size="17" font-weight="700">${name}</text>` + [...Array(total)].map((_, j) => {
-    const i = j + first, step = i - shift < 0 ? "wait" : steps[(i - shift) % n], clash = bad && i % n == 3 && i - shift >= 0 && step != "wait", on = i == k, x = x0 + j * (w + 10)
-    const hot = clash && k >= i
-    return rect(x, y, w, 46, hot ? C("bad") : on ? "#fff" : C("court-d"), hot && !on ? 'opacity=".75"' : "") +
-      `<text x="${x + w / 2}" y="${y + 29}" text-anchor="middle" font-size="16" font-weight="700" fill="${hot ? "#fff" : on ? "#14357f" : "#8fb0ee"}">${step}</text>` +
-      (y < 50 ? rect(x + w + 3, y - 6, 4, 114, "#fff") : "") }).join("")
-  const at = i => bad && i % n == 3, x = x0 + (k - first + (s - k)) * (w + 10)
-  const note = !bad ? "<b>As planned.</b> Half 1 runs one barrier ahead, so it never reads or writes shared memory in the same step as half 2." :
-    k < 3 ? "<b>With a rounding step in the loop.</b> It shares one value of each thread, so it brings its own barrier. Now a round has five steps." :
-    "<b>Half 1 already uses the scales while half 2 is still writing them.</b> No barrier is missing. They just pair up the wrong steps."
-  fig.innerHTML = svg(136, lane(14, "Half 1", 0) + lane(70, "Half 2", 1) + `<circle cx="${Math.min(x, 794)}" cy="4" r="9" fill="${C("ball")}"/>`) + `<p style="margin-top:16px;min-height:50px;color:#fff">${note}</p>`
-}}
-
-F.score = {still: 1, court: 1, draw() {
-  const flip = s => `<span class="flip">${[...s].map(c => `<i>${c}</i>`).join("")}</span>`
-  fig.innerHTML = `<div style="display:flex;justify-content:center;gap:96px;text-align:center;font-size:18px;line-height:1.35"><div>${flip(String(DATA.same))}<div style="margin-top:12px">random kernels give the same<br>bits as real Triton</div></div>
-    <div>${flip("0".repeat(2 - String(DATA.other).length) + DATA.other)}<div style="margin-top:12px">do not</div></div></div>`
-}}
-
-F.speed = {still: 1, draw() {
-  const max = Math.max(...DATA.times.flatMap(d => [d.tiny, d.triton])), W = 440, x = 220
-  const rows = DATA.times.map((d, i) => { const y = 34 + i * 62, bar = (v, dy, c) => `<path d="M${x} ${y + dy}h${v / max * W - 4}q4 0 4 4v10q0 4 -4 4h${4 - v / max * W}z" fill="${C(c)}"/>` + text(x + v / max * W + 9, y + dy + 14.5, `${v.toFixed(2)} ms`, 'font-size="15"')
-    return text(0, y + 16, d.name, 'font-weight="700"').replace(C("text"), C("ink")) + text(0, y + 36, d.tile, 'font-size="14"').replace(C("text"), C("muted")) + bar(d.tiny, 0, "a") + bar(d.triton, 20, "b") +
-      `<text x="800" y="${y + 25}" text-anchor="end" font-size="17" font-weight="700" fill="${C("ink")}">${(d.tiny / d.triton).toFixed(1)}x</text>` }).join("")
-  fig.innerHTML = svg(34 + DATA.times.length * 62, rect(x, 1, 13, 13, C("a")) + text(x + 20, 13, "tiny-triton", 'font-size="15"') + rect(x + 120, 1, 13, 13, C("b")) + text(x + 140, 13, "Triton", 'font-size="15"') +
-    text(800, 13, "slower by", 'text-anchor="end" font-size="15"').replace(C("text"), C("muted")) + rows)
-}}
-
-const f = F[Q.get("fig") || "hero"]
-window.setup = data => { window.DATA = data; fig.className = f.court ? "court" : ""; f.draw(0); return {still: !!f.still, seconds: f.seconds, fps: f.fps} }
-window.frame = t => f.draw(t)
+const f = F[new URLSearchParams(location.search).get("fig") || "hero"]
+const paint = t => { const s = devicePixelRatio; g.setTransform(s, 0, 0, s, 0, 0); ground(f.h); f.draw(t) }
+window.setup = async data => { window.DATA = data; cv.width = 860 * devicePixelRatio; cv.height = f.h * devicePixelRatio; cv.style.height = f.h + "px"
+  await Promise.all(["400", "700"].map(w => document.fonts.load(`${w} 14px "Martian Mono"`))); paint(0); return {still: !!f.still, seconds: f.seconds, fps: f.fps} }
+window.frame = paint
 </script>
