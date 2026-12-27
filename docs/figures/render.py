@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-NAMES = ["hero", "race", "runs", "speed"]
+NAMES = ["hero", "compile", "race", "runs", "numbers", "speed"]
 
 
 def data():
@@ -29,7 +29,7 @@ def data():
         entry[t["who"]] = t["median_ms"]
     dropped = [[t["name"].split("[")[1].rstrip("]"), t["wrong_of_50"]] for t in results["tests"] if "[" in t["name"]
                and "wrong_of_50" in t]  # fmt: skip
-    return dict(times=list(times.values()), dropped=dropped, same=sum(same))
+    return dict(times=list(times.values()), dropped=dropped, same=sum(same), random=len(same))
 
 
 def gif(frames, fps, out):

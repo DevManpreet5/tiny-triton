@@ -32,8 +32,8 @@ F.hero = {h: 260, seconds: 7.5, fps: 20, draw(t) {
     dot(x, y, 1.5 + 2.7 * on + (racer && late ? 1.6 + 1.2 * Math.sin(t * 9) : 0), racer && late ? CORAL : mix(DIM, settled ? SUN : LILAC, on)) }
   if (gate > 0 && gate < 860) { g.fillStyle = MINT; g.fillRect(gate - 1.5, 22, 3, 148) }
   if (late) { g.strokeStyle = CORAL; g.lineWidth = 1.5; g.beginPath(); g.moveTo(185, 56); g.lineTo(185, 34); g.lineTo(204, 34); g.stroke(); write("read before write", 211, 38.5, CORAL, 12) }
-  write("A small compiler for GPU programs, written in Python.", 430, 207, PAPER, 14, "center", 700)
-  write("It also finds a kind of bug that normal tests miss.", 430, 232, LILAC, 12.5, "center")
+  write("Python in, GPU program out. In 1,499 lines.", 430, 207, PAPER, 15, "center", 700)
+  write("And a detector for the bug your tests don't see.", 430, 232, LILAC, 12.5, "center")
 }}
 
 // 2. A drawing of 128 threads that write first and read afterwards.
@@ -51,16 +51,17 @@ F.race = {h: 292, seconds: 7, fps: 16, draw(t) {
 }}
 
 // 3. 700 runs on a T4: each dot is one of them. DATA comes from results.json.
-F.runs = {h: 330, still: 1, draw() {
-  let x = 36; const xs = []
-  write("each dot is one run on a Tesla T4 with one barrier missing", 36, 34, PAPER, 12.5, "left", 700)
+F.runs = {h: 372, still: 1, draw() {
+  let x = 36; const xs = [], fine = DATA.dropped.reduce((n, d) => n + 50 - d[1], 0)
+  write(`${fine} of ${DATA.dropped.length * 50} broken runs gave the right answer`, 36, 44, PAPER, 20, "left", 700); g.save(); g.translate(0, 42)
+  write("each dot is one run on a real GPU, with one barrier missing", 36, 30, LILAC, 12)
   DATA.dropped.forEach(([name, wrong], i) => { const [kernel, k] = name.split("-"); if (i && k == 0) x += 18
     if (k == 0) write(kernel, x, 64, LILAC, 12)
     for (let q = 0; q < 50; q++) (q < wrong ? ring : dot)(x + 5 + (q % 5) * 9.4, 82 + Math.floor(q / 5) * 14, 3.7, q < wrong ? CORAL : SUN)
     write(`#${k}`, x + 23, 236, LILAC, 11, "center"); dot(x + 23, 262, 8, CORAL); xs.push(x); x += 54 })
   g.strokeStyle = NIGHT; g.lineWidth = 2; xs.forEach(v => { g.beginPath(); g.moveTo(v + 19.5, 262); g.lineTo(v + 22.3, 265); g.lineTo(v + 27, 259); g.stroke() })
   const item = (at, c, s) => { dot(at, 304, 4, c); write(s, at + 12, 308.5, PAPER, 11.5) }
-  item(41, SUN, "right answer"); ring(182, 304, 4, CORAL); write("wrong answer", 194, 308.5, PAPER, 11.5); dot(330, 304, 6.5, CORAL); write("reported by the race check, on a laptop", 344, 308.5, PAPER, 11.5)
+  item(41, SUN, "right answer"); ring(182, 304, 4, CORAL); write("wrong answer", 194, 308.5, PAPER, 11.5); dot(330, 304, 6.5, CORAL); write("caught by tiny-triton, on a laptop", 344, 308.5, PAPER, 11.5); g.restore()
 }}
 
 // 4. One dot is 0.02 ms.
@@ -71,6 +72,33 @@ F.speed = {h: 392, still: 1, draw() {
       write(`${v.toFixed(2)}`, 206 + n * 7.1 + 4, y + dy + 4, c, 11) }
     write(d.name, 36, y + 5, PAPER, 12.5, "left", 700); write(d.tile, 36, y + 22, LILAC, 10); row(d.tiny, 0, SUN); row(d.triton, 15, LILAC)
     write(`${(d.tiny / d.triton).toFixed(1)}x`, 824, y + 12, PAPER, 13, "right", 700) })
+}}
+
+// 5. A softmax on its way through the compiler. The lines on the right are what `explain` prints, a few of each.
+const CODE = [["def softmax(x_ptr, y_ptr, …):"], ["  x = tl.load(…)", "ld.global.f32 %f0, [%rd3+0];"], ["  m = tl.max(x, axis=1)", "st.shared.f32 [%r15+0], %f0;", "bar.sync 0;", "max.f32 %f6, %f4, %f5;"],
+  ["  x = x - m[:, None]", "bar.sync 0;", "ld.shared.f32 %f7, [%r3+2048];", "sub.rn.f32 %f11, %f0, %f7;"], ["  e = tl.exp(x)", "mul.rn.f32 %f15, %f11, 0f3FB8AA3B;", "ex2.approx.f32 %f16, %f15;"],
+  ["  s = tl.sum(e, axis=1)", "bar.sync 0;", "add.rn.f32 %f25, %f23, %f24;"], ["  y = e / s[:, None]", "bar.sync 0;", "div.rn.f32 %f30, %f16, %f26;"], ["  tl.store(…, y)", "st.global.f32 [%rd11+0], %f30;"]]
+F.compile = {h: 396, seconds: 9.4, fps: 16, draw(t) {
+  const step = Math.min(CODE.length, 1 + Math.floor(t)), into = t - (step - 1), rnd = random(7), alive = step < CODE.length
+  g.fillStyle = "#281c42"; g.fillRect(28, 62, 296, 306); g.fillRect(526, 62, 306, 306)
+  write("you write Python", 28, 42, PAPER, 14, "left", 700); write("128 threads", 425, 42, PAPER, 14, "center", 700); write("the GPU gets this", 526, 42, PAPER, 14, "left", 700)
+  CODE.forEach(([line], i) => { const y = 96 + i * 34; if (i == step && alive) { g.fillStyle = "#3b2c5c"; g.fillRect(28, y - 21, 296, 32); g.fillStyle = SUN; g.fillRect(28, y - 21, 4, 32) }
+    write(line, 46, y, i == step && alive ? SUN : i < step ? PAPER : LILAC, 12.5) })
+  let row = 0; const now = alive ? CODE[step].slice(1) : [], waits = now.some(l => l.startsWith("bar"))
+  CODE.slice(1, step + 1).forEach((c, k) => c.slice(1).forEach((line, j) => { const fresh = k + 1 == step && alive, on = fresh ? clamp((into - .45 - j * .14) / .12) : 1, y = 86 + row++ * 20.4
+    if (on) { const bar = line.startsWith("bar"); g.globalAlpha = on; write(line, 542, y, bar ? MINT : fresh ? SUN : LILAC, 11.2, "left", bar ? 700 : 400); g.globalAlpha = 1 } }))
+  for (let i = 0; i < 128; i++) { const x = 386.5 + (i % 8) * 11, y = 84 + Math.floor(i / 8) * 17.4, own = rnd(), lit = alive ? clamp((into - .15 - .3 * own) / .1) * (1 - clamp((into - .92) / .08)) : 1
+    dot(x, y, 2.6 + 1.7 * lit, mix(DIM, !alive ? SUN : waits && into > .62 ? MINT : SUN, lit)) }
+  if (alive) for (let q = 0; q < 5; q++) { const a = clamp((into - q * .03) / .28), b = clamp((into - .42 - q * .03) / .26), y = 92 + step * 34
+    if (a > 0 && a < 1) dot(328 + 46 * a, y, 2.6, SUN); if (b > 0 && b < 1) dot(474 + 46 * b, 86 + (row - 2) * 20.4, 2.6, waits ? MINT : SUN) }
+}}
+
+// 6. The project in four numbers.
+F.numbers = {h: 176, still: 1, draw() {
+  const slow = DATA.times.map(d => d.tiny / d.triton), found = DATA.dropped.length
+  const all = [["1,499", "lines of Python,", "the whole compiler"], [`${DATA.same}/${DATA.random}`, "random kernels match", "Triton bit for bit"], [`${found}/${found}`, "missing barriers", "found without a GPU"],
+    [`${Math.min(...slow).toFixed(1)}-${Math.max(...slow).toFixed(1)}x`, "slower than Triton.", "It is for learning"]]
+  all.forEach(([big, a, b], i) => { const x = 36 + i * 205; write(big, x, 78, [SUN, MINT, CORAL, LILAC][i], 32, "left", 700); write(a, x, 112, PAPER, 10.8); write(b, x, 131, PAPER, 10.8) })
 }}
 
 const f = F[new URLSearchParams(location.search).get("fig") || "hero"]
