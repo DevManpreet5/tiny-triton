@@ -23,7 +23,7 @@ const LIT = new Map()   // "column,row" -> when this thread writes
 { const rnd = random(11); [..."tiny-triton"].forEach((c, k) => FONT[c].split(" ").forEach((line, r) => [...line].forEach((b, q) => b == "1" && LIT.set(`${10 + k * 6 + q},${6 + r}`, .3 + 1.9 * rnd()))) ) }
 
 // 1. The threads write the title, wait at a barrier, and one of them gets caught.
-F.hero = {h: 260, seconds: 7.5, fps: 20, draw(t) {
+F.banner = {h: 260, seconds: 7.5, fps: 20, draw(t) {
   const gate = 860 * clamp((t - 2.5) / 1.1), out = clamp((t - 6.9) / .5), late = t > 4.1 && t < 6.6, rnd = random(5)
   for (let r = 0; r < 26; r++) for (let c = 0; c < 86; c++) { const x = 5 + c * 10, y = 5 + r * 10, when = LIT.get(`${c},${r}`), quiet = .25 + .3 * rnd()
     if (r > 16) continue
@@ -51,7 +51,7 @@ F.race = {h: 292, seconds: 7, fps: 16, draw(t) {
 }}
 
 // 3. 700 runs on a T4: each dot is one of them. DATA comes from results.json.
-F.runs = {h: 372, still: 1, draw() {
+F["700-runs"] = {h: 372, still: 1, draw() {
   let x = 36; const xs = [], fine = DATA.dropped.reduce((n, d) => n + 50 - d[1], 0)
   write(`${fine} of ${DATA.dropped.length * 50} broken runs gave the right answer`, 36, 44, PAPER, 20, "left", 700); g.save(); g.translate(0, 42)
   write("each dot is one run on a real GPU, with one barrier missing", 36, 30, LILAC, 12)
@@ -101,7 +101,7 @@ F.numbers = {h: 176, still: 1, draw() {
   all.forEach(([big, a, b], i) => { const x = 36 + i * 205; write(big, x, 78, [SUN, MINT, CORAL, LILAC][i], 32, "left", 700); write(a, x, 112, PAPER, 10.8); write(b, x, 131, PAPER, 10.8) })
 }}
 
-const f = F[new URLSearchParams(location.search).get("fig") || "hero"]
+const f = F[new URLSearchParams(location.search).get("fig") || "banner"]
 const paint = t => { const s = devicePixelRatio; g.setTransform(s, 0, 0, s, 0, 0); ground(f.h); f.draw(t) }
 window.setup = async data => { window.DATA = data; cv.width = 860 * devicePixelRatio; cv.height = f.h * devicePixelRatio; cv.style.height = f.h + "px"
   await Promise.all(["400", "700"].map(w => document.fonts.load(`${w} 14px "Martian Mono"`))); paint(0); return {still: !!f.still, seconds: f.seconds, fps: f.fps} }

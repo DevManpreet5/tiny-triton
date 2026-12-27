@@ -83,7 +83,7 @@ This is called a **race**. You would expect a wrong result, and a test that fail
 
 I wanted to know how often that happens. I took three kernels with 14 barriers in total. I removed one barrier at a time, which gives 14 broken versions, and ran each of them 50 times on a real GPU:
 
-<img src="img/runs.png" width="100%" alt="700 dots, one for each run on a Tesla T4. For 11 of 14 missing barriers all 50 answers were right. For 3 all 50 were wrong. The race check reported all 14.">
+<img src="img/700-runs.png" width="100%" alt="700 dots, one for each run on a Tesla T4. For 11 of 14 missing barriers all 50 answers were right. For 3 all 50 were wrong. The race check reported all 14.">
 
 **550 of these 700 runs gave the right answer, from code that is broken.** Eleven of the 14 versions never failed once. A test that only looks at the output would let them through.
 

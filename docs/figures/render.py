@@ -15,7 +15,7 @@ from playwright.sync_api import sync_playwright
 
 HERE = pathlib.Path(__file__).resolve().parent
 ROOT = HERE.parent.parent
-NAMES = ["hero", "compile", "race", "runs", "numbers", "speed"]
+NAMES = ["banner", "compile", "race", "700-runs", "numbers", "speed"]
 
 
 def data():

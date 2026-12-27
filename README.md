@@ -1,4 +1,4 @@
-<img src="docs/img/hero.gif" width="100%" alt="The words tiny-triton, written by dots that light up one by one. Below: Python in, GPU program out. In 1,499 lines. And a detector for the bug your tests don't see.">
+<img src="docs/img/banner.gif" width="100%" alt="The words tiny-triton, written by dots that light up one by one. Below: Python in, GPU program out. In 1,499 lines. And a detector for the bug your tests don't see.">
 
 <br>
 
@@ -25,7 +25,7 @@ Forget one barrier, and some threads read a value that nobody has written yet.
 
 The strange part: on a real GPU, the answer is usually right anyway. The threads get lucky. Your tests pass, and the bug ships.
 
-<img src="docs/img/runs.png" width="100%" alt="550 of 700 broken runs gave the right answer. Each dot is one run on a real GPU with one barrier missing. For 11 of 14 missing barriers every answer was right. tiny-triton caught all 14 on a laptop.">
+<img src="docs/img/700-runs.png" width="100%" alt="550 of 700 broken runs gave the right answer. Each dot is one run on a real GPU with one barrier missing. For 11 of 14 missing barriers every answer was right. tiny-triton caught all 14 on a laptop.">
 
 So tiny-triton simulates every thread on your laptop and watches who touches what. It finds the missing barrier, and names the two lines of your code. **No GPU needed.**
 
