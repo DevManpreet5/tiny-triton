@@ -32,8 +32,8 @@ F.hero = {h: 260, seconds: 7.5, fps: 20, draw(t) {
     dot(x, y, 1.5 + 2.7 * on + (racer && late ? 1.6 + 1.2 * Math.sin(t * 9) : 0), racer && late ? CORAL : mix(DIM, settled ? SUN : LILAC, on)) }
   if (gate > 0 && gate < 860) { g.fillStyle = MINT; g.fillRect(gate - 1.5, 22, 3, 148) }
   if (late) { g.strokeStyle = CORAL; g.lineWidth = 1.5; g.beginPath(); g.moveTo(185, 56); g.lineTo(185, 34); g.lineTo(204, 34); g.stroke(); write("read before write", 211, 38.5, CORAL, 12) }
-  write("Python kernel in, PTX out.", 430, 207, PAPER, 15, "center", 700)
-  write("Finds the barrier you forgot. No GPU needed.", 430, 232, LILAC, 13, "center")
+  write("A small compiler for GPU programs, written in Python.", 430, 207, PAPER, 14, "center", 700)
+  write("It also finds a kind of bug that normal tests miss.", 430, 232, LILAC, 12.5, "center")
 }}
 
 // 2. A drawing of 128 threads that write first and read afterwards.

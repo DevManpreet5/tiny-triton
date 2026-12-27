@@ -20,7 +20,7 @@ def output(*command):
 def test_every_quoted_output_is_real():
     text = (ROOT / "README.md").read_text()
     pairs = re.findall(r"```bash\nuv run python ([^\n]+)\n```\n```text\n(.*?)\n```", text, re.S)
-    assert len(pairs) == 3
+    assert len(pairs) == 4
     for command, block in pairs:
         assert block in output(*command.split()), command
 
