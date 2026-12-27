@@ -1,6 +1,6 @@
 # The long version
 
-The [front page](../README.md) shows what tiny-triton does. This page explains it step by step.
+The [front page](../README.md) shows what tiny-triton does. This page explains it step by step. There is also [a post](https://devmanpreet5-portfolio.vercel.app/blog3/index.html) with interactive figures.
 
 **tiny-triton turns a Python function into a program for an NVIDIA GPU.** It is a small version of [Triton](https://github.com/triton-lang/triton), a language for GPU programs that `torch.compile` uses under the hood. The real one is a large compiler. This one is 1,499 lines of Python, made for learning: small enough to read from start to end.
 

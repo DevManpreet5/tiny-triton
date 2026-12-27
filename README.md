@@ -9,6 +9,11 @@ tiny-triton is a compiler that is small enough to understand.<br>
 It is <a href="https://github.com/triton-lang/triton">Triton</a>, the language that <code>torch.compile</code> uses for GPU code, rebuilt from scratch to see how it works.
 </p>
 
+<p align="center">
+  <a href="https://devmanpreet5-portfolio.vercel.app/blog3/index.html"><b>Read the post: I rebuilt Triton to see where the barriers come from</b></a><br>
+  <sub>11 minutes, with figures you can play with</sub>
+</p>
+
 <br>
 
 <img src="docs/img/compile.gif" width="100%" alt="On the left a softmax in Python. Line by line it passes through 128 threads and comes out on the right as GPU instructions. The barriers, bar.sync, stand out in green.">
@@ -47,6 +52,7 @@ uv run python -m tiny_triton check examples/softmax.py --drop-barrier 1
 <br>
 
 <p align="center">
+  <a href="https://devmanpreet5-portfolio.vercel.app/blog3/index.html"><b>The post</b></a> &nbsp;·&nbsp;
   <a href="docs/guide.md"><b>How it works, step by step</b></a> &nbsp;·&nbsp;
   <a href="examples">Example kernels</a> &nbsp;·&nbsp;
   <a href="tiny_triton/lower.py">The heart of the compiler</a> &nbsp;·&nbsp;
